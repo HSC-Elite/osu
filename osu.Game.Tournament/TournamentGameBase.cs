@@ -32,6 +32,7 @@ using osu.Game.Online.Multiplayer;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Screens.OnlinePlay;
 using osu.Game.Screens.Tournament;
+using osu.Game.Tournament.Audio;
 using osu.Game.Tournament.Components;
 using osu.Game.Tournament.Configuration;
 using osu.Game.Tournament.IO;
@@ -54,6 +55,8 @@ namespace osu.Game.Tournament
         private MatchIPCInfo ipc = null!;
         private TournamentMatchScoreProcessor scoreProcessor = null!;
         private BeatmapLookupCache beatmapCache = null!;
+
+        public event Action? OnSave;
 
         [Resolved]
         private GameHost host { get; set; } = null!;
@@ -151,6 +154,10 @@ namespace osu.Game.Tournament
             beatmapCache = dependencies.Get<BeatmapLookupCache>();
 
             Add(ongoingOperationTracker);
+
+            var teamSpeak = new TeamSpeakSession();
+            dependencies.Cache(teamSpeak);
+            Add(teamSpeak);
 
             LocalConfig.BindWith(OsuSetting.Skin, configSkin);
 
@@ -475,6 +482,8 @@ namespace osu.Game.Tournament
             using (var stream = storage.CreateFileSafely(BRACKET_FILENAME))
             using (var sw = new StreamWriter(stream))
                 sw.Write(serialisedLadder);
+
+            OnSave?.Invoke();
         }
 
         public string GetSerialisedLadder()

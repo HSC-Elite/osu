@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using osu.Framework.Extensions;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
 using osu.Game.Online.API;
@@ -62,10 +63,14 @@ namespace osu.Game.Tournament.Components
                 ruleset.ShortName,
                 JsonConvert.SerializeObject(mods.Select(mod => new APIMod(mod)).OrderBy(mod => mod.Acronym)));
 
-            if (!timedDifficultyTasks.TryGetValue(lookup, out var task))
-                timedDifficultyTasks.Add(lookup, task = computeTimedDifficultyAsync(beatmap, ruleset, mods));
+            lock (timedDifficultyTasks)
+            {
+                if (timedDifficultyTasks.TryGetValue(lookup, out var task)
+                    && (!task.IsCompleted || (task.IsCompletedSuccessfully && task.GetResultSafely() != null)))
+                    return task;
 
-            return task;
+                return timedDifficultyTasks[lookup] = computeTimedDifficultyAsync(beatmap, ruleset, mods);
+            }
         }
 
         private async Task<List<TimedDifficultyAttributes>?> computeTimedDifficultyAsync(TournamentBeatmap beatmap, RulesetInfo rulesetInfo, Mod[] mods)

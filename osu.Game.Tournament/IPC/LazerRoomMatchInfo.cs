@@ -218,6 +218,7 @@ namespace osu.Game.Tournament.IPC
             client.UserKicked += onUserKicked;
             client.UserStateChanged += onUserStateChanged;
             client.ResultsReady += onResultsReady;
+            client.MatchEvent += onMatchEvent;
         }
 
         private void onUserJoined(MultiplayerRoomUser user) => updateUsers();
@@ -226,14 +227,7 @@ namespace osu.Game.Tournament.IPC
 
         private void onUserStateChanged(MultiplayerRoomUser user, MultiplayerUserState state) => updateUsers();
 
-        private void onResultsReady()
-        {
-            if (State.Value == TourneyState.Playing)
-            {
-                State.Value = TourneyState.Ranking;
-                Logger.Log("Switching to ranking");
-            }
-        }
+        private void onResultsReady() => NotifyServerResultsReady();
 
         private void onUserKicked(MultiplayerRoomUser user)
         {
@@ -333,6 +327,21 @@ namespace osu.Game.Tournament.IPC
                 return;
 
             Scheduler.AddOnce(updateGameplayState);
+        }
+
+        private void onMatchEvent(MatchServerEvent ev)
+        {
+            if (joinedChatChannel == null)
+                return;
+
+            switch (ev)
+            {
+                case RollEvent rollEvent:
+                    var user = client.Room?.Users.SingleOrDefault(u => u.UserID == rollEvent.UserID)?.User ?? APIUser.UnknownUser(rollEvent.UserID);
+                    string text = $"{user.Username} 掷出了 {rollEvent.Result} 点（最大 {rollEvent.Max} 点）。";
+                    joinedChatChannel.AddNewMessages(new InfoMessage(text));
+                    break;
+            }
         }
 
         private void updateGameplayState()
@@ -502,6 +511,7 @@ namespace osu.Game.Tournament.IPC
                 client.UserKicked -= onUserKicked;
                 client.UserStateChanged -= onUserStateChanged;
                 client.ResultsReady -= onResultsReady;
+                client.MatchEvent -= onMatchEvent;
             }
 
             if (joiningRoom)

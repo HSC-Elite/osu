@@ -558,6 +558,9 @@ namespace osu.Game.Tournament.Screens.Gameplay
             spectatorManager.RefreshRoster(playerSlots);
         }
 
+        [Resolved]
+        private TournamentGameBase gameBase { get; set; } = null!;
+
         private void updateState()
         {
             try
@@ -597,6 +600,8 @@ namespace osu.Game.Tournament.Screens.Gameplay
                         CurrentMatch.Value.Team2Score.Value++;
                         lastPick?.Winner.Value = TeamColour.Blue;
                     }
+
+                    gameBase.SaveChanges();
                 }
 
                 switch (State.Value)
@@ -627,8 +632,12 @@ namespace osu.Game.Tournament.Screens.Gameplay
                         break;
 
                     case TourneyState.Ranking:
-                        spectatorManager.OnRanking();
-                        scheduledContract = Scheduler.AddDelayed(contract, 10000);
+                        if (lastState != TourneyState.Ranking)
+                        {
+                            spectatorManager.OnRanking();
+                            scheduledContract = Scheduler.AddDelayed(contract, 10000);
+                        }
+
                         break;
 
                     case TourneyState.WaitingForClients:

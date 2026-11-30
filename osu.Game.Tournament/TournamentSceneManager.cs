@@ -15,6 +15,7 @@ using osu.Framework.Threading;
 using osu.Game.Graphics;
 using osu.Game.Graphics.Containers;
 using osu.Game.Graphics.Sprites;
+using osu.Game.Graphics.UserInterface;
 using osu.Game.Overlays;
 using osu.Game.Tournament.Components;
 using osu.Game.Tournament.Configuration;
@@ -29,6 +30,7 @@ using osu.Game.Tournament.Screens.Schedule;
 using osu.Game.Tournament.Screens.Setup;
 using osu.Game.Tournament.Screens.Showcase;
 using osu.Game.Tournament.Screens.TeamIntro;
+using osu.Game.Tournament.Screens.TeamSpeak;
 using osu.Game.Tournament.Screens.TeamWin;
 using osuTK;
 using osuTK.Graphics;
@@ -86,7 +88,7 @@ namespace osu.Game.Tournament
 
             foreach (var screen in new TournamentScreen[]
                      {
-                         new SetupScreen(), new StableSetupScreen(), new LadderScreen(), new LadderEditorScreen(),
+                         new SetupScreen(), new TeamSpeakConsoleScreen(), new StableSetupScreen(), new LadderScreen(), new LadderEditorScreen(),
                          new TeamEditorScreen(), new ModColorEditorScreen(), new ModMultiplierSettingsEditorScreen(),
                          new RoundEditorScreen(), new OsuGameScreen(),
                          new ScheduleScreen(), new TeamIntroScreen(), new SeedingScreen(), new MapPoolScreen(),
@@ -113,7 +115,7 @@ namespace osu.Game.Tournament
                             },
                         },
                     },
-                    new Container
+                    new SilentControlsContainer
                     {
                         RelativeSizeAxes = Axes.Y,
                         Width = CONTROL_AREA_WIDTH,
@@ -143,6 +145,7 @@ namespace osu.Game.Tournament
                                                 {
                                                     heading("Console"),
                                                     button<SetupScreen>("Setup"),
+                                                    button<TeamSpeakConsoleScreen>("TeamSpeak"),
                                                     button<StableSetupScreen>("Select Room"),
                                                     button<LadderScreen>("Bracket", Key.B),
                                                     button<TeamEditorScreen>("Team Editor"),
@@ -188,6 +191,12 @@ namespace osu.Game.Tournament
                                 {
                                     RelativeSizeAxes = Axes.Both,
                                     ChildrenEnumerable = screens.Values.OfType<TournamentStageScreen>(),
+                                },
+                                new TeamSpeakSpeakerOverlay
+                                {
+                                    Anchor = Anchor.TopLeft,
+                                    Origin = Anchor.TopLeft,
+                                    Position = new Vector2(16),
                                 },
                                 chatContainer = new Container
                                 {
@@ -248,7 +257,7 @@ namespace osu.Game.Tournament
         };
 
         private ScreenButton button<T>(string text, Key? shortcut = null) where T : TournamentScreen
-            => new ScreenButton(typeof(T), shortcut) { Text = text, RequestSelection = SetScreen };
+            => new ScreenButton(typeof(T), shortcut) { Text = text, RequestSelection = type => setScreen(type, switchStageImmediately: false) };
 
         public void SetScreen(Drawable screen)
         {
@@ -262,10 +271,23 @@ namespace osu.Game.Tournament
             updateButtons();
         }
 
-        public void SetScreen(Type screenType)
+        public void SetScreen(Type screenType) => setScreen(screenType, switchStageImmediately: true);
+
+        private void setScreen(Type screenType, bool switchStageImmediately)
         {
-            if (!screens.TryGetValue(screenType, out var target) || ActiveScreen == target)
+            if (!screens.TryGetValue(screenType, out var target))
                 return;
+
+            if (ActiveScreen == target)
+            {
+                if (target is TournamentStageScreen selectedStage)
+                {
+                    switchStage(selectedStage);
+                    updateButtons();
+                }
+
+                return;
+            }
 
             hideConsoleContent();
             temporaryScreen?.Expire();
@@ -273,7 +295,9 @@ namespace osu.Game.Tournament
 
             if (target is TournamentStageScreen stage)
             {
-                switchStage(stage);
+                if (switchStageImmediately)
+                    switchStage(stage);
+
                 consoleContent = controlPanels[stage];
             }
             else
