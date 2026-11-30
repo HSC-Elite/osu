@@ -284,10 +284,7 @@ namespace osu.Game.Tournament.IPC
             {
                 Mod[] mods = leaderboardProvider?.GetPlayerMods(score.User.OnlineID) ?? Array.Empty<Mod>();
 
-                multiplier = userMultiplierCache[score.User.OnlineID] = mods.Aggregate(
-                    1.0,
-                    (acc, mod) =>
-                        acc * (Ladder.ModMultiplierSettings.FirstOrDefault(s => s.ModAcronym.Value == mod.Acronym)?.Multiplier.Value ?? 1.0));
+                multiplier = userMultiplierCache[score.User.OnlineID] = Ladder.GetScoreMultiplier(mods);
             }
 
             return (long)(multiplier * score.TotalScore.Value);
