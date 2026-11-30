@@ -66,7 +66,7 @@ namespace osu.Game.Tournament.Models
 
         public BindableList<ModMultiplierSetting> ModMultiplierSettings { get; } = new BindableList<ModMultiplierSetting>();
 
-        internal double GetScoreMultiplier(IEnumerable<Mod> mods) => mods.Aggregate(1.0, (value, mod) =>
+        public double GetScoreMultiplier(IEnumerable<Mod> mods) => mods.Aggregate(1.0, (value, mod) =>
             value * (ModMultiplierSettings.FirstOrDefault(setting => setting.ModAcronym.Value == mod.Acronym)?.Multiplier.Value ?? 1.0));
 
         public Bindable<bool> EnableRoundPreview = new Bindable<bool>();

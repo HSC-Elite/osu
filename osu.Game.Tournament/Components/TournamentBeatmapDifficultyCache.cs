@@ -45,7 +45,7 @@ namespace osu.Game.Tournament.Components
             return GetDifficultyAsync(beatmap, ruleset, apiMods, downloadIfMissing, cancellationToken);
         }
 
-        internal async Task<DifficultyAttributes?> GetDifficultyAsync(
+        public async Task<DifficultyAttributes?> GetDifficultyAsync(
             TournamentBeatmap beatmap,
             RulesetInfo ruleset,
             IEnumerable<APIMod> mods,

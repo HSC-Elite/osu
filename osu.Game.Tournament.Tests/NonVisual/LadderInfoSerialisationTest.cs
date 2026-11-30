@@ -3,6 +3,8 @@
 
 using Newtonsoft.Json;
 using NUnit.Framework;
+using osu.Game.Beatmaps.Legacy;
+using osu.Game.Online.API;
 using osu.Game.Tournament.Models;
 
 namespace osu.Game.Tournament.Tests.NonVisual
@@ -24,6 +26,22 @@ namespace osu.Game.Tournament.Tests.NonVisual
         {
             var ladder = createSampleLadder();
             JsonConvert.SerializeObject(ladder);
+        }
+
+        [Test]
+        public void TestFreeModPreviewsRoundTrip()
+        {
+            var flags = LegacyMods.Hidden | LegacyMods.NoMod;
+            var map = JsonConvert.DeserializeObject<RoundBeatmap>($$"""{"AllowFreeMods":{{(ulong)flags}}}""")!;
+            Assert.That(map.FreeModPreviews, Has.Count.EqualTo(2));
+            Assert.That(map.FreeModPreviews[0][0].Acronym, Is.EqualTo("HD"));
+            Assert.That(map.FreeModPreviews[1], Is.Empty);
+
+            map.FreeModPreviews.Add(new[] { new APIMod { Acronym = "HD" }, new APIMod { Acronym = "DT", Settings = { ["speed_change"] = 1.2 } } });
+            string json = JsonConvert.SerializeObject(map);
+            Assert.That(json, Does.Not.Contain("AllowFreeMods"));
+            var restored = JsonConvert.DeserializeObject<RoundBeatmap>(json)!;
+            Assert.That(restored.FreeModPreviews, Is.EqualTo(map.FreeModPreviews));
         }
 
         private static LadderInfo createSampleLadder()

@@ -15,7 +15,7 @@ using osu.Game.Tournament.Models;
 namespace osu.Game.Tournament.Tests.Components
 {
     [TestFixture]
-    public partial class TestSceneSongBar : TournamentTestScene
+    public partial class TestSceneSongBar : TournamentScreenTestScene
     {
         private SongBar songBar = null!;
         private TournamentBeatmap ladderBeatmap = null!;
