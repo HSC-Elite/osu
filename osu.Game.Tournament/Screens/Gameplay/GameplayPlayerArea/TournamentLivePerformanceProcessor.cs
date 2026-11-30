@@ -57,6 +57,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         private ScoreInfo? scoreInfo;
         private Ruleset? ruleset;
         private Task<List<TimedDifficultyAttributes>?>? timedDifficultyTask;
+        private double nextDifficultyRetry;
         private TimedFrame? lastCalculatedFrame;
         private bool listening;
 
@@ -170,14 +171,19 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             if (!prepareDifficulty(currentState, header) || timedDifficultyTask?.IsCompleted != true)
                 return;
 
+            var attributes = timedDifficultyTask.IsCompletedSuccessfully ? timedDifficultyTask.GetResultSafely() : null;
+
+            if (attributes == null)
+            {
+                _ = timedDifficultyTask.Exception;
+                timedDifficultyTask = null;
+                nextDifficultyRetry = Time.Current + 1000;
+                return;
+            }
+
             lastCalculatedFrame = currentFrame;
 
-            if (!timedDifficultyTask.IsCompletedSuccessfully || ruleset == null)
-                return;
-
-            List<TimedDifficultyAttributes>? attributes = timedDifficultyTask.GetResultSafely();
-
-            if (attributes == null || attributes.Count == 0)
+            if (ruleset == null || attributes.Count == 0)
                 return;
 
             int attributeIndex = attributes.BinarySearch(new TimedDifficultyAttributes(currentFrame.Time, null));
@@ -236,8 +242,12 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
                 apiMods = nextApiMods.ToArray();
                 mods = apiMods.Select(mod => mod.ToMod(ruleset)).ToArray();
                 scoreInfo = null;
-                timedDifficultyTask = difficultyCache.GetTimedDifficultyAttributesAsync(nextBeatmap, nextRuleset, mods);
+                timedDifficultyTask = null;
+                nextDifficultyRetry = double.NegativeInfinity;
             }
+
+            if (timedDifficultyTask == null && Time.Current >= nextDifficultyRetry)
+                timedDifficultyTask = difficultyCache.GetTimedDifficultyAttributesAsync(nextBeatmap, nextRuleset, mods!);
 
             return true;
         }
