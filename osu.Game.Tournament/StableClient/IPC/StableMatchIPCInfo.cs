@@ -317,7 +317,9 @@ namespace osu.Game.Tournament.StableClient.IPC
                 ruleset.Value = rulesetInfo;
 
             Ruleset.Value = rulesetInfo;
-            Mods.Value = (LegacyMods)match.Mods;
+            var mods = rulesetInfo?.CreateInstance().ConvertFromLegacyMods((LegacyMods)match.Mods).Select(mod => new APIMod(mod)).ToArray() ?? Array.Empty<APIMod>();
+            if (!Mods.Value.SequenceEqual(mods))
+                Mods.Value = mods;
         }
 
         private void updatePlaybackState(MultiplayerMatch match, MultiplayerMatch? previousMatch)
@@ -365,6 +367,7 @@ namespace osu.Game.Tournament.StableClient.IPC
             clearSpectatorHandlers();
             HasActiveMatch.Value = false;
             SetRoomPlayers(Array.Empty<MatchRoomPlayerInfo>());
+            Mods.Value = Array.Empty<APIMod>();
             lastBeatmapId = 0;
             receivedMessages.Clear();
             lastMatchHistoryFetchId = null;

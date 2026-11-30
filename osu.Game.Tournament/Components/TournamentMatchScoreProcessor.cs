@@ -11,7 +11,6 @@ using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Logging;
 using osu.Framework.Threading;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Scoring;
@@ -218,9 +217,7 @@ namespace osu.Game.Tournament.Components
                 if (beatmap == null || rulesetInfo == null)
                     return null;
 
-                Ruleset ruleset = rulesetInfo.CreateInstance();
-                LegacyMods mods = ruleset.ConvertToLegacyMods(score.Mods);
-                difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, rulesetInfo, mods, downloadIfMissing: false);
+                difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, rulesetInfo, score.APIMods, downloadIfMissing: false);
                 finalDifficultyTasks[player.UserId] = difficultyTask;
 
                 int generation = requestGeneration;
@@ -248,16 +245,7 @@ namespace osu.Game.Tournament.Components
             return ladder.CurrentMatch.Value?.Round.Value?.Beatmaps.FirstOrDefault(b => b.Beatmap?.OnlineID == beatmapId)?.Beatmap;
         }
 
-        private long calculateLegacyScore(ScoreInfo score)
-        {
-            Ruleset? ruleset = rulesets.GetRuleset(score.Ruleset.OnlineID)?.CreateInstance();
-            LegacyMods mods = ruleset?.ConvertToLegacyMods(score.Mods) ?? LegacyMods.None;
-            double multiplier = ladder.ModMultiplierSettings
-                                      .Where(m => (TournamentGameBase.ConvertFromAcronym(m.ModAcronym.Value) & mods) > LegacyMods.None)
-                                      .Aggregate(1.0, (value, setting) => value * setting.Multiplier.Value);
-
-            return (long)(score.TotalScore * multiplier);
-        }
+        private long calculateLegacyScore(ScoreInfo score) => (long)(score.TotalScore * ladder.GetScoreMultiplier(score.Mods));
 
         private int[] getTeamIds(TeamColour colour)
             => ladder.CurrentMatch.Value?.GetTeamByColor(colour)?.Players.Select(player => player.OnlineID).ToArray() ?? Array.Empty<int>();

@@ -17,15 +17,17 @@ using osu.Framework.Graphics.Sprites;
 using osu.Framework.Logging;
 using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Models;
+using osu.Game.Online.API;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
+using osu.Game.Rulesets.Mods;
 using osu.Game.Tournament.Models;
 using osu.Game.Tournament.Screens.Gameplay.Components.MatchHeader;
+using osu.Game.Utils;
 using osuTK;
 using osuTK.Graphics;
 
@@ -86,22 +88,23 @@ namespace osu.Game.Tournament.Components
 
         private RoundBeatmap? roundBeatmap;
 
-        private LegacyMods mods;
+        private IReadOnlyList<APIMod> mods = Array.Empty<APIMod>();
 
+        private APIMod[][] freeModPreviews = Array.Empty<APIMod[]>();
         private double? calculatedStarRating;
-        private readonly Dictionary<string, double> calculatedFreeModStarRatings = new Dictionary<string, double>();
+        private IReadOnlyList<double?> calculatedFreeModStarRatings = Array.Empty<double?>();
         private int refreshGeneration;
 
         private readonly record struct DifficultyDisplayResult(
             double? StarRating,
-            IReadOnlyDictionary<string, double> FreeModStarRatings);
+            IReadOnlyList<double?> FreeModStarRatings);
 
-        public LegacyMods Mods
+        public IReadOnlyList<APIMod> Mods
         {
             get => mods;
             set
             {
-                if (mods == value)
+                if (mods.SequenceEqual(value))
                     return;
 
                 mods = value;
@@ -399,7 +402,7 @@ namespace osu.Game.Tournament.Components
             waitTime = 0;
             int generation = ++refreshGeneration;
             calculatedStarRating = null;
-            calculatedFreeModStarRatings.Clear();
+            calculatedFreeModStarRatings = Array.Empty<double?>();
 
             roundBeatmap = Ladder.CurrentMatch.Value?.Round.Value?.Beatmaps.FirstOrDefault(b => b.ID == beatmap?.OnlineID);
 
@@ -425,9 +428,11 @@ namespace osu.Game.Tournament.Components
                     RelativeSizeAxes = Axes.Y,
                     Width = 44f,
                 });
-
-                mods = TournamentGameBase.ConvertFromAcronym(modString);
             }
+
+            freeModPreviews = checkFreeMod()
+                ? (roundBeatmap?.FreeModPreviews ?? RoundBeatmap.CreateDefaultFreeModPreviews()).ToArray()
+                : Array.Empty<APIMod[]>();
 
             noteContainer.Clear();
 
@@ -468,9 +473,6 @@ namespace osu.Game.Tournament.Components
                 return;
             }
 
-            var modsForFetch = mods;
-            modsForFetch &= ~LegacyMods.FreeMod;
-
             IsLoadingInternal.Value = true;
 
             if (beatmap is not TournamentBeatmap tournamentBeatmap)
@@ -480,7 +482,7 @@ namespace osu.Game.Tournament.Components
                 return;
             }
 
-            populateDifficultyData(tournamentBeatmap, modsForFetch).ContinueWith(task =>
+            populateDifficultyData(tournamentBeatmap, mods).ContinueWith(task =>
             {
                 if (task.IsFaulted)
                     Logger.Error(task.Exception, "Failed to populate beatmap difficulty data");
@@ -495,10 +497,7 @@ namespace osu.Game.Tournament.Components
                     if (task.IsCompletedSuccessfully)
                     {
                         calculatedStarRating = task.GetResultSafely().StarRating;
-                        calculatedFreeModStarRatings.Clear();
-
-                        foreach (var result in task.GetResultSafely().FreeModStarRatings)
-                            calculatedFreeModStarRatings[result.Key] = result.Value;
+                        calculatedFreeModStarRatings = task.GetResultSafely().FreeModStarRatings;
                     }
 
                     PostUpdate();
@@ -506,36 +505,24 @@ namespace osu.Game.Tournament.Components
             });
         });
 
-        private async Task<DifficultyDisplayResult> populateDifficultyData(TournamentBeatmap beatmap, LegacyMods mods)
+        private async Task<DifficultyDisplayResult> populateDifficultyData(TournamentBeatmap beatmap, IReadOnlyList<APIMod> mods)
         {
             Task<DifficultyAttributes?> difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, ruleset.Value, mods);
-            Task<IReadOnlyDictionary<string, double>> freeModTask = populateFreeModData(beatmap);
+            Task<IReadOnlyList<double?>> freeModTask = populateFreeModData(beatmap);
 
             await Task.WhenAll(difficultyTask, freeModTask).ConfigureAwait(false);
 
             return new DifficultyDisplayResult(difficultyTask.GetResultSafely()?.StarRating, freeModTask.GetResultSafely());
         }
 
-        private async Task<IReadOnlyDictionary<string, double>> populateFreeModData(TournamentBeatmap beatmap)
+        private async Task<IReadOnlyList<double?>> populateFreeModData(TournamentBeatmap beatmap)
         {
-            var b = roundBeatmap;
+            if (freeModPreviews.Length == 0 || beatmap.OnlineID == 0)
+                return Array.Empty<double?>();
 
-            if (b == null || b.AllowFreeMods == LegacyMods.None || beatmap.OnlineID == 0)
-                return new Dictionary<string, double>();
-
-            LegacyMods allowFreeMods = b.AllowFreeMods;
-            RulesetInfo currentRuleset = ruleset.Value;
-
-            var results = await Task.WhenAll(Enum.GetValues<LegacyMods>()
-                                             .Where(mod => mod != LegacyMods.None && allowFreeMods.HasFlag(mod))
-                                             .Select(async mod => new
-                                             {
-                                                 Mod = mod,
-                                                 Attributes = await difficultyCache.GetDifficultyAsync(beatmap, currentRuleset, mod).ConfigureAwait(false)
-                                             })).ConfigureAwait(false);
-
-            return results.Where(result => result.Attributes != null)
-                          .ToDictionary(result => TournamentGameBase.ConvertToAcronym(result.Mod), result => result.Attributes!.StarRating);
+            var currentRuleset = ruleset.Value;
+            return await Task.WhenAll(freeModPreviews.Select(async combination =>
+                (await difficultyCache.GetDifficultyAsync(beatmap, currentRuleset, combination, downloadIfMissing: true).ConfigureAwait(false))?.StarRating)).ConfigureAwait(false);
         }
 
         protected string? GetBeatmapModPosition()
@@ -557,9 +544,6 @@ namespace osu.Game.Tournament.Components
 
         private bool checkFreeMod()
         {
-            if (Mods.HasFlag(LegacyMods.FreeMod))
-                return true;
-
             if (roundBeatmap == null)
                 return false;
 
@@ -568,7 +552,7 @@ namespace osu.Game.Tournament.Components
                 return true;
             }
 
-            if (roundBeatmap.AllowFreeMods > LegacyMods.None)
+            if (roundBeatmap.FreeModPreviews.Count > 0)
             {
                 return true;
             }
@@ -603,7 +587,7 @@ namespace osu.Game.Tournament.Components
 
         protected virtual Drawable[][] CreateLeftData()
         {
-            GetBeatmapInformation(mods, out double bpm, out double length, out _, out _);
+            GetBeatmapInformation(out double bpm, out double length, out _);
 
             return new Drawable[][]
             {
@@ -630,7 +614,7 @@ namespace osu.Game.Tournament.Components
                 return CreateFmDiffPieces(modPosition);
             }
 
-            GetBeatmapInformation(mods, out double _, out double _, out _, out var stats);
+            GetBeatmapInformation(out _, out _, out var stats);
 
             List<(string, string)> diffPieces = new List<(string, string)>(2)
             {
@@ -656,37 +640,31 @@ namespace osu.Game.Tournament.Components
         {
             List<DiffPiece[]> diffPieces = new List<DiffPiece[]>();
 
-            LegacyMods allowFreeMod = roundBeatmap?.AllowFreeMods ?? TournamentGameBase.AllowFreeMods;
+            var instance = ruleset.Value.CreateInstance();
 
-            foreach (LegacyMods mod in Enum.GetValues<LegacyMods>())
+            for (int i = 0; i < freeModPreviews.Length; i++)
             {
-                if (mod != LegacyMods.None && allowFreeMod.HasFlag(mod))
-                {
-                    GetBeatmapInformation(mod, out _, out _, out _, out var stats);
-                    string modAcronym = TournamentGameBase.ConvertToAcronym(mod);
-                    double sr = calculatedFreeModStarRatings.GetValueOrDefault(modAcronym,
-                                                                               roundBeatmap?.Beatmap?.StarRatingWithAdditionalMods
-                                                                                           .GetValueOrDefault(modAcronym) ?? beatmap!.StarRating);
+                var combination = freeModPreviews[i];
+                getBeatmapInformation(combination, instance, out _, out _, out var stats);
+                string label = RoundBeatmap.FormatPreview(combination);
+                double? sr = calculatedFreeModStarRatings.ElementAtOrDefault(i);
 
-                    diffPieces.Add(new[]
-                    {
-                        new DiffPiece(stats)
-                        {
-                            Origin = Anchor.CentreLeft,
-                            Anchor = Anchor.CentreLeft,
-                        },
-                        new DiffPiece(createSrAndPosition(sr, TournamentGameBase.ConvertToAcronym(mod)))
-                        {
-                            Origin = Anchor.CentreLeft,
-                            Anchor = Anchor.CentreLeft,
-                        }
-                    });
-                }
+                if (!sr.HasValue && combination.Length == 0)
+                    sr = beatmap!.StarRating;
+                else if (!sr.HasValue && combination.Length == 1 && combination[0].Settings.Count == 0
+                                      && roundBeatmap?.Beatmap?.StarRatingWithAdditionalMods.TryGetValue(label, out double cached) == true)
+                    sr = cached;
+
+                diffPieces.Add(new[]
+                {
+                    new DiffPiece(stats) { Origin = Anchor.CentreLeft, Anchor = Anchor.CentreLeft },
+                    new DiffPiece(createSrAndPosition(sr, label)) { Origin = Anchor.CentreLeft, Anchor = Anchor.CentreLeft },
+                });
             }
 
             return diffPieces.ToArray();
 
-            (Drawable heading, Drawable content)[] createSrAndPosition(double sr, string mod)
+            (Drawable heading, Drawable content)[] createSrAndPosition(double? sr, string mod)
             {
                 var modColor = Ladder.ModColors.FirstOrDefault(m => m.ModName == mod);
 
@@ -711,7 +689,7 @@ namespace osu.Game.Tournament.Components
 
                 return new (Drawable heading, Drawable content)[]
                 {
-                    (createText("星级", true), createText($"{sr:0.00}", false)),
+                    (createText("星级", true), createText(sr?.ToString("0.00") ?? "—", false)),
                     (createText("谱面位置", true), modSection),
                 };
             }
@@ -827,86 +805,57 @@ namespace osu.Game.Tournament.Components
             }
         }
 
-        protected void GetBeatmapInformation(LegacyMods mods, out double bpm, out double length, out string srExtra, out (string heading, string content)[] stats)
+        protected void GetBeatmapInformation(out double bpm, out double length, out (string heading, string content)[] stats) =>
+            getBeatmapInformation(mods, ruleset.Value.CreateInstance(), out bpm, out length, out stats);
+
+        private void getBeatmapInformation(IReadOnlyList<APIMod> combination, Ruleset instance, out double bpm, out double length, out (string heading, string content)[] stats)
         {
-            bpm = beatmap!.BPM;
-            length = beatmap.Length;
-            string hardRockExtra = "";
-            srExtra = "";
+            var appliedMods = combination.Select(mod => mod.ToMod(instance)).ToArray();
+            var difficulty = new BeatmapDifficulty(beatmap!.Difficulty);
+            foreach (var mod in appliedMods.OfType<IApplicableToDifficulty>())
+                mod.ApplyToDifficulty(difficulty);
 
-            float ar = beatmap.Difficulty.ApproachRate;
-            float cs = beatmap.Difficulty.CircleSize;
-            float od = beatmap.Difficulty.OverallDifficulty;
-            float hp = beatmap.Difficulty.DrainRate;
+            double rate = ModUtils.CalculateRateWithMods(appliedMods);
+            bpm = beatmap.BPM * rate;
+            length = beatmap.Length / rate;
+            stats = formatDifficulty(difficulty, rate, appliedMods.OfType<IApplicableToDifficulty>().Any() ? "*" : "");
+        }
 
-            if ((mods & LegacyMods.Easy) > 0)
-            {
-                cs /= 2;
-                ar /= 2;
-                od /= 2;
-                hp /= 2;
-                hardRockExtra = "*";
-            }
+        private (string, string)[] formatDifficulty(BeatmapDifficulty difficulty, double rate, string marker)
+        {
+            double preempt = IBeatmapDifficultyInfo.DifficultyRange(difficulty.ApproachRate, 1800, 1200, 450) / rate;
+            float ar = (float)(preempt > 1200 ? (1800 - preempt) / 120 : (1200 - preempt) / 150 + 5);
+            double hitWindow = IBeatmapDifficultyInfo.DifficultyRange(difficulty.OverallDifficulty, 80, 50, 20) / rate;
+            float od = ruleset.Value.OnlineID == 0 ? (float)((80 - hitWindow) / 6) : difficulty.OverallDifficulty;
+            return formatDifficulty(difficulty.CircleSize, ar, od, difficulty.DrainRate, marker);
+        }
 
-            if ((mods & LegacyMods.HardRock) > 0)
-            {
-                cs = MathF.Min(cs * 1.3f, 10);
-                ar = MathF.Min(ar * 1.4f, 10);
-                od = MathF.Min(od * 1.4f, 10);
-                hp = MathF.Min(hp * 1.4f, 10);
-                hardRockExtra = "*";
-            }
-
-            double preempt = (int)IBeatmapDifficultyInfo.DifficultyRange(ar, 1800, 1200, 450);
-            double hitWindow = (int)IBeatmapDifficultyInfo.DifficultyRange(od, 80, 50, 20);
-
-            if ((mods & LegacyMods.DoubleTime) > 0)
-            {
-                preempt /= 1.5;
-                hitWindow /= 1.5;
-                bpm *= 1.5f;
-                length /= 1.5f;
-            }
-
-            if ((mods & LegacyMods.HalfTime) > 0)
-            {
-                preempt /= 0.75;
-                hitWindow /= 0.75;
-                bpm *= 0.75f;
-                length /= 0.75f;
-            }
-
-            // temporary local calculation (taken from OsuDifficultyCalculator)
-            ar = (float)(preempt > 1200 ? (1800 - preempt) / 120 : (1200 - preempt) / 150 + 5);
-            od = (float)((80 - hitWindow) / 6);
-
+        private (string, string)[] formatDifficulty(float cs, float ar, float od, float hp, string hardRockExtra)
+        {
             switch (ruleset.Value.OnlineID)
             {
                 default:
-                    stats = new (string heading, string content)[]
+                    return new (string heading, string content)[]
                     {
                         ("圆圈大小", $"{cs:0.#}{hardRockExtra}"),
                         ("缩圈速度", $"{ar:0.#}{hardRockExtra}"),
                         ("准度要求", $"{od:0.#}{hardRockExtra}"),
                     };
-                    break;
 
                 case 1:
                 case 3:
-                    stats = new (string heading, string content)[]
+                    return new (string heading, string content)[]
                     {
-                        ("准度要求", $"{beatmap.Difficulty.OverallDifficulty:0.#}{hardRockExtra}"),
+                        ("准度要求", $"{od:0.#}{hardRockExtra}"),
                         ("掉血速度", $"{hp:0.#}{hardRockExtra}")
                     };
-                    break;
 
                 case 2:
-                    stats = new (string heading, string content)[]
+                    return new (string heading, string content)[]
                     {
                         ("水果大小", $"{cs:0.#}{hardRockExtra}"),
                         ("下落速度", $"{ar:0.#}"),
                     };
-                    break;
             }
         }
     }

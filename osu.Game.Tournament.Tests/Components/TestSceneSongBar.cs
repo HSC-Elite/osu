@@ -4,7 +4,7 @@
 using NUnit.Framework;
 using osu.Framework.Graphics;
 using osu.Framework.Testing;
-using osu.Game.Beatmaps.Legacy;
+using osu.Game.Online.API;
 using osu.Game.Rulesets.Catch;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Osu;
@@ -15,9 +15,9 @@ using osu.Game.Tournament.Models;
 namespace osu.Game.Tournament.Tests.Components
 {
     [TestFixture]
-    public partial class TestSceneSongBar : TournamentTestScene
+    public partial class TestSceneSongBar : TournamentScreenTestScene
     {
-        private SongBar songBar = null!;
+        private InspectableSongBar songBar = null!;
         private TournamentBeatmap ladderBeatmap = null!;
 
         [SetUpSteps]
@@ -36,7 +36,7 @@ namespace osu.Game.Tournament.Tests.Components
                 });
             });
 
-            AddStep("create bar", () => Child = songBar = new SongBar
+            AddStep("create bar", () => Child = songBar = new InspectableSongBar
             {
                 RelativeSizeAxes = Axes.X,
                 Anchor = Anchor.Centre,
@@ -64,11 +64,15 @@ namespace osu.Game.Tournament.Tests.Components
                 songBar.Beatmap = new TournamentBeatmap(beatmap);
             });
 
-            AddStep("set mods to HR", () => songBar.Mods = LegacyMods.HardRock);
-            AddStep("set mods to DT", () => songBar.Mods = LegacyMods.DoubleTime);
-            AddStep("set mods to HDHRDT", () => songBar.Mods = LegacyMods.Hidden | LegacyMods.HardRock | LegacyMods.DoubleTime);
+            AddStep("set mods to HR", () => songBar.Mods = [new APIMod { Acronym = "HR" }]);
+            AddStep("set mods to DT", () => songBar.Mods = [new APIMod { Acronym = "DT", Settings = { ["speed_change"] = 1.2 } }]);
+            AddAssert("custom DT scales BPM", () => songBar.BpmAndLength.Bpm, () => Is.EqualTo(133 * 1.2).Within(0.01));
+            AddAssert("custom DT scales duration", () => songBar.BpmAndLength.Length, () => Is.EqualTo(123456 / 1.2).Within(0.01));
+            AddStep("use default DT", () => songBar.Mods = [new APIMod { Acronym = "DT" }]);
+            AddAssert("default DT scales BPM", () => songBar.BpmAndLength.Bpm, () => Is.EqualTo(133 * 1.5).Within(0.01));
+            AddStep("set mods to HDHRDT", () => songBar.Mods = [new APIMod { Acronym = "HD" }, new APIMod { Acronym = "HR" }, new APIMod { Acronym = "DT" }]);
 
-            AddStep("unset mods", () => songBar.Mods = LegacyMods.None);
+            AddStep("unset mods", () => songBar.Mods = []);
 
             AddStep("set null beatmap", () => songBar.Beatmap = null);
 
@@ -76,6 +80,18 @@ namespace osu.Game.Tournament.Tests.Components
             AddStep("set ruleset to taiko", () => Ruleset.Value = new TaikoRuleset().RulesetInfo);
             AddStep("set ruleset to catch", () => Ruleset.Value = new CatchRuleset().RulesetInfo);
             AddStep("set ruleset to mania", () => Ruleset.Value = new ManiaRuleset().RulesetInfo);
+        }
+
+        private partial class InspectableSongBar : SongBar
+        {
+            public (double Bpm, double Length) BpmAndLength
+            {
+                get
+                {
+                    GetBeatmapInformation(out double bpm, out double length, out _);
+                    return (bpm, length);
+                }
+            }
         }
     }
 }

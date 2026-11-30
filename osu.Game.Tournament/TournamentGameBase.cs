@@ -560,8 +560,6 @@ namespace osu.Game.Tournament
         // Keep the previous name for existing Lazer-specific call sites.
         public static string[] Freemods => FreeModAcronyms;
 
-        public static LegacyMods AllowFreeMods => LegacyMods.Easy | LegacyMods.HardRock | LegacyMods.Hidden | LegacyMods.NoMod;
-
         public static LegacyMods ConvertFromAcronym(string? acronym)
         {
             return acronym switch

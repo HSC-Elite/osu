@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Database;
 using osu.Game.Online.API;
 using osu.Game.Rulesets;
@@ -36,7 +35,7 @@ namespace osu.Game.Tournament.Components
         public async Task<DifficultyAttributes?> GetDifficultyAsync(
             TournamentBeatmap beatmap,
             RulesetInfo ruleset,
-            LegacyMods mods,
+            IEnumerable<APIMod> mods,
             bool downloadIfMissing = true,
             CancellationToken cancellationToken = default)
         {
@@ -46,13 +45,11 @@ namespace osu.Game.Tournament.Components
             if (!await beatmapManager.EnsureBeatmapAsync(beatmap, downloadIfMissing, cancellationToken).ConfigureAwait(false))
                 return null;
 
-            LegacyMods normalisedMods = normaliseMods(mods);
-
             var lookup = new DifficultyCacheLookup(
                 beatmap.OnlineID,
                 beatmap.MD5Hash,
                 ruleset.ShortName,
-                normalisedMods);
+                JsonConvert.SerializeObject(mods.OrderBy(mod => mod.Acronym)));
 
             return await GetAsync(lookup, cancellationToken).ConfigureAwait(false);
         }
@@ -99,24 +96,17 @@ namespace osu.Game.Tournament.Components
 
                 WorkingBeatmap workingBeatmap = beatmapManager.GetWorkingBeatmap(beatmap);
                 Ruleset ruleset = rulesetInfo.CreateInstance();
-                Mod[] convertedMods = ruleset.ConvertFromLegacyMods(lookup.Mods).ToArray();
+                Mod[] convertedMods = JsonConvert.DeserializeObject<APIMod[]>(lookup.Mods)!.Select(mod => mod.ToMod(ruleset)).ToArray();
 
                 return ruleset.CreateDifficultyCalculator(workingBeatmap).Calculate(convertedMods, cancellationToken);
             }, cancellationToken)!;
-        }
-
-        private static LegacyMods normaliseMods(LegacyMods mods)
-        {
-            mods &= ~LegacyMods.FreeMod;
-            mods &= ~LegacyMods.NoMod;
-            return mods;
         }
 
         public readonly record struct DifficultyCacheLookup(
             int OnlineID,
             string MD5Hash,
             string RulesetShortName,
-            LegacyMods Mods);
+            string Mods);
 
         private readonly record struct TimedDifficultyLookup(int OnlineID, string MD5Hash, string RulesetShortName, string Mods);
     }

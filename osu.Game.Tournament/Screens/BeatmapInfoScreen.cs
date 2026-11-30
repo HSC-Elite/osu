@@ -1,12 +1,13 @@
 ﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System.Collections.Generic;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
-using osu.Game.Beatmaps.Legacy;
+using osu.Game.Online.API;
 using osu.Game.Tournament.Components;
 using osu.Game.Tournament.IPC;
 using osu.Game.Tournament.Models;
@@ -71,17 +72,9 @@ namespace osu.Game.Tournament.Screens
             }
         }
 
-        private void setMods(LegacyMods mods, string acronym)
-        {
-            SongBar.Mods = mods;
-            SetModAcronym(acronym);
-        }
-
         protected virtual void SetModAcronym(string acronym) { }
 
-        protected virtual void IpcModsChanged(ValueChangedEvent<LegacyMods> mods)
-        {
-        }
+        protected virtual void IpcModsChanged(ValueChangedEvent<IReadOnlyList<APIMod>> mods) => SongBar.Mods = mods.NewValue;
 
         protected virtual void IpcBeatmapChanged(ValueChangedEvent<TournamentBeatmap?> beatmap)
         {

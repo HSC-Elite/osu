@@ -13,7 +13,7 @@ using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Logging;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
+using osu.Game.Online.API;
 using osu.Game.Database;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Chat;
@@ -52,7 +52,7 @@ namespace osu.Game.Tournament.IPC
 
         public Bindable<TournamentBeatmap?> Beatmap { get; } = new Bindable<TournamentBeatmap?>();
         public Bindable<RulesetInfo?> Ruleset { get; } = new Bindable<RulesetInfo?>();
-        public Bindable<LegacyMods> Mods { get; } = new Bindable<LegacyMods>();
+        public Bindable<IReadOnlyList<APIMod>> Mods { get; } = new Bindable<IReadOnlyList<APIMod>>(Array.Empty<APIMod>());
         public Bindable<TournamentScoringMode> ScoringMode { get; } = new Bindable<TournamentScoringMode>(TournamentScoringMode.Score);
         public Bindable<TourneyState> State { get; } = new Bindable<TourneyState>();
         public Bindable<Channel?> ChatChannel { get; } = new Bindable<Channel?>();
@@ -231,10 +231,7 @@ namespace osu.Game.Tournament.IPC
             {
                 Mod[] mods = leaderboardProvider?.GetPlayerMods(score.User.OnlineID) ?? Array.Empty<Mod>();
 
-                multiplier = userMultiplierCache[score.User.OnlineID] = mods.Aggregate(
-                    1.0,
-                    (acc, mod) =>
-                        acc * (Ladder.ModMultiplierSettings.FirstOrDefault(s => s.ModAcronym.Value == mod.Acronym)?.Multiplier.Value ?? 1.0));
+                multiplier = userMultiplierCache[score.User.OnlineID] = Ladder.GetScoreMultiplier(mods);
             }
 
             return (long)(multiplier * score.TotalScore.Value);
