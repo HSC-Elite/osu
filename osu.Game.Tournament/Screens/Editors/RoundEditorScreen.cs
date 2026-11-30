@@ -9,6 +9,7 @@ using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Game.Beatmaps.Legacy;
 using osu.Game.Graphics;
+using osu.Game.Graphics.Sprites;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
 using osu.Game.Online.API;
@@ -16,6 +17,9 @@ using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
+using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
+using osu.Game.Rulesets.UI;
 using osu.Game.Tournament.Components;
 using osu.Game.Tournament.Models;
 using osu.Game.Tournament.Screens.Editors.Components;
@@ -185,6 +189,9 @@ namespace osu.Game.Tournament.Screens.Editors
 
                     private readonly Bindable<LegacyMods> freeMods = new Bindable<LegacyMods>();
 
+                    private readonly Bindable<RulesetInfo?> previewRuleset = new Bindable<RulesetInfo?>();
+                    private readonly FillFlowContainer<FreeModOption> freeModOptions;
+
                     private readonly Bindable<TournamentScoringMode> scoringMode = new Bindable<TournamentScoringMode>();
 
                     private readonly Container drawableContainer;
@@ -250,12 +257,19 @@ namespace osu.Game.Tournament.Screens.Editors
                                         Width = 300,
                                         Current = scoringMode,
                                     },
-                                    new OsuFlagsDropdown<LegacyMods>
+                                    new FillFlowContainer
                                     {
-                                        HeaderText = "Allow FreeMods",
-                                        Width = 200,
-                                        Items = new[] { LegacyMods.Easy, LegacyMods.HardRock, LegacyMods.Hidden, LegacyMods.NoMod },
-                                        Current = freeMods,
+                                        AutoSizeAxes = Axes.Both,
+                                        Direction = FillDirection.Vertical,
+                                        Children = new Drawable[]
+                                        {
+                                            new OsuSpriteText { Text = "SongBar FM previews" },
+                                            freeModOptions = new FillFlowContainer<FreeModOption>
+                                            {
+                                                AutoSizeAxes = Axes.Both,
+                                                Direction = FillDirection.Horizontal,
+                                            },
+                                        },
                                     }
                                 }
                             },
@@ -276,7 +290,7 @@ namespace osu.Game.Tournament.Screens.Editors
                     }
 
                     [BackgroundDependencyLoader]
-                    private void load(TournamentGameBase gameBase)
+                    private void load(LadderInfo ladder)
                     {
                         beatmapId.Value = Model.ID;
                         beatmapId.BindValueChanged(id =>
@@ -334,7 +348,44 @@ namespace osu.Game.Tournament.Screens.Editors
                         freeMods.BindValueChanged(m =>
                         {
                             Model.AllowFreeMods = m.NewValue;
+                            foreach (var option in freeModOptions.Children)
+                                option.UpdateSelection(m.NewValue);
                         });
+
+                        previewRuleset.BindTo(ladder.Ruleset);
+                        previewRuleset.BindValueChanged(r =>
+                        {
+                            freeModOptions.Clear();
+                            var instance = r.NewValue?.CreateInstance();
+                            if (instance == null)
+                                return;
+
+                            foreach (var flag in new[] { LegacyMods.Easy, LegacyMods.HardRock, LegacyMods.Hidden, LegacyMods.NoMod })
+                            {
+                                Mod? mod = flag == LegacyMods.NoMod ? new ModNoMod() : instance.ConvertFromLegacyMods(flag).FirstOrDefault();
+                                if (mod == null)
+                                    continue;
+
+                                var option = new FreeModOption(mod, flag) { Action = () => freeMods.Value ^= flag };
+                                option.UpdateSelection(freeMods.Value);
+                                freeModOptions.Add(option);
+                            }
+                        }, true);
+                    }
+
+                    private partial class FreeModOption : ClickableContainer
+                    {
+                        private readonly LegacyMods flag;
+                        private readonly ModSwitchSmall toggle;
+
+                        public FreeModOption(Mod mod, LegacyMods flag)
+                        {
+                            this.flag = flag;
+                            AutoSizeAxes = Axes.Both;
+                            Child = toggle = new ModSwitchSmall(mod);
+                        }
+
+                        public void UpdateSelection(LegacyMods selection) => toggle.Active.Value = selection.HasFlag(flag);
                     }
 
                     private void updatePanel() => Schedule(() =>
