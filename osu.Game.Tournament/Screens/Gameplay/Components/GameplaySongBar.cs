@@ -82,7 +82,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.Components
         {
             var leftData = base.CreateLeftData();
 
-            GetBeatmapInformation(Mods, out double bpm, out double _, out _, out _);
+            GetBeatmapInformation(out double bpm, out _, out _);
 
             (string, string)[] bpmAndPickTeam =
             {

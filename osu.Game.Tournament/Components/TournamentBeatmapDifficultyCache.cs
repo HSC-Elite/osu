@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using osu.Framework.Extensions;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Database;
 using osu.Game.Online.API;
 using osu.Game.Rulesets;
@@ -34,22 +33,11 @@ namespace osu.Game.Tournament.Components
             this.rulesets = rulesets;
         }
 
-        public Task<DifficultyAttributes?> GetDifficultyAsync(
-            TournamentBeatmap beatmap,
-            RulesetInfo ruleset,
-            LegacyMods mods,
-            bool downloadIfMissing = true,
-            CancellationToken cancellationToken = default)
-        {
-            var apiMods = ruleset.CreateInstance().ConvertFromLegacyMods(normaliseMods(mods)).Select(mod => new APIMod(mod));
-            return GetDifficultyAsync(beatmap, ruleset, apiMods, downloadIfMissing, cancellationToken);
-        }
-
         public async Task<DifficultyAttributes?> GetDifficultyAsync(
             TournamentBeatmap beatmap,
             RulesetInfo ruleset,
             IEnumerable<APIMod> mods,
-            bool downloadIfMissing,
+            bool downloadIfMissing = true,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(beatmap);
@@ -117,13 +105,6 @@ namespace osu.Game.Tournament.Components
 
                 return ruleset.CreateDifficultyCalculator(workingBeatmap).Calculate(convertedMods, cancellationToken);
             }, cancellationToken)!;
-        }
-
-        private static LegacyMods normaliseMods(LegacyMods mods)
-        {
-            mods &= ~LegacyMods.FreeMod;
-            mods &= ~LegacyMods.NoMod;
-            return mods;
         }
 
         public readonly record struct DifficultyCacheLookup(

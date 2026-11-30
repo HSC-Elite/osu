@@ -27,6 +27,9 @@ namespace osu.Game.Tournament.Models
             set => FreeModPreviews = CreateFreeModPreviews(value);
         }
 
+        public static List<APIMod[]> CreateDefaultFreeModPreviews() =>
+            TournamentGameBase.FreeModAcronyms.Select(mod => mod == "NM" ? Array.Empty<APIMod>() : new[] { new APIMod { Acronym = mod } }).ToList();
+
         public static List<APIMod[]> CreateFreeModPreviews(LegacyMods flags) =>
             Enum.GetValues<LegacyMods>()
                 .Where(mod => mod != LegacyMods.None && flags.HasFlag(mod))

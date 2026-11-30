@@ -383,7 +383,7 @@ namespace osu.Game.Tournament.Screens.Editors
 
                             if (modString.NewValue == "FM" && Model.FreeModPreviews.Count == 0)
                             {
-                                Model.FreeModPreviews = RoundBeatmap.CreateFreeModPreviews(TournamentGameBase.AllowFreeMods);
+                                Model.FreeModPreviews = RoundBeatmap.CreateDefaultFreeModPreviews();
                                 refreshPreviews();
                             }
                         });

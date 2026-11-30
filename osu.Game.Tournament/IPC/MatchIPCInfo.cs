@@ -13,7 +13,7 @@ using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Logging;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
+using osu.Game.Online.API;
 using osu.Game.Database;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Online.Chat;
@@ -50,7 +50,7 @@ namespace osu.Game.Tournament.IPC
         private readonly Dictionary<int, double> userMultiplierCache = new Dictionary<int, double>();
 
         public Bindable<TournamentBeatmap?> Beatmap { get; } = new Bindable<TournamentBeatmap?>();
-        public Bindable<LegacyMods> Mods { get; } = new Bindable<LegacyMods>();
+        public Bindable<IReadOnlyList<APIMod>> Mods { get; } = new Bindable<IReadOnlyList<APIMod>>(Array.Empty<APIMod>());
         public Bindable<TournamentScoringMode> ScoringMode { get; } = new Bindable<TournamentScoringMode>(TournamentScoringMode.Score);
         public Bindable<TourneyState> State { get; } = new Bindable<TourneyState>();
         public Bindable<Channel?> ChatChannel { get; } = new Bindable<Channel?>();

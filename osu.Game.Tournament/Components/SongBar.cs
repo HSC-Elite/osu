@@ -17,7 +17,6 @@ using osu.Framework.Graphics.Sprites;
 using osu.Framework.Logging;
 using osu.Framework.Localisation;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
@@ -89,7 +88,7 @@ namespace osu.Game.Tournament.Components
 
         private RoundBeatmap? roundBeatmap;
 
-        private LegacyMods mods;
+        private IReadOnlyList<APIMod> mods = Array.Empty<APIMod>();
 
         private APIMod[][] freeModPreviews = Array.Empty<APIMod[]>();
         private double? calculatedStarRating;
@@ -100,12 +99,12 @@ namespace osu.Game.Tournament.Components
             double? StarRating,
             IReadOnlyList<double?> FreeModStarRatings);
 
-        public LegacyMods Mods
+        public IReadOnlyList<APIMod> Mods
         {
             get => mods;
             set
             {
-                if (mods == value)
+                if (mods.SequenceEqual(value))
                     return;
 
                 mods = value;
@@ -429,12 +428,10 @@ namespace osu.Game.Tournament.Components
                     RelativeSizeAxes = Axes.Y,
                     Width = 44f,
                 });
-
-                mods = TournamentGameBase.ConvertFromAcronym(modString);
             }
 
             freeModPreviews = checkFreeMod()
-                ? (roundBeatmap?.FreeModPreviews ?? RoundBeatmap.CreateFreeModPreviews(TournamentGameBase.AllowFreeMods)).ToArray()
+                ? (roundBeatmap?.FreeModPreviews ?? RoundBeatmap.CreateDefaultFreeModPreviews()).ToArray()
                 : Array.Empty<APIMod[]>();
 
             noteContainer.Clear();
@@ -476,9 +473,6 @@ namespace osu.Game.Tournament.Components
                 return;
             }
 
-            var modsForFetch = mods;
-            modsForFetch &= ~LegacyMods.FreeMod;
-
             IsLoadingInternal.Value = true;
 
             if (beatmap is not TournamentBeatmap tournamentBeatmap)
@@ -488,7 +482,7 @@ namespace osu.Game.Tournament.Components
                 return;
             }
 
-            populateDifficultyData(tournamentBeatmap, modsForFetch).ContinueWith(task =>
+            populateDifficultyData(tournamentBeatmap, mods).ContinueWith(task =>
             {
                 if (task.IsFaulted)
                     Logger.Error(task.Exception, "Failed to populate beatmap difficulty data");
@@ -511,7 +505,7 @@ namespace osu.Game.Tournament.Components
             });
         });
 
-        private async Task<DifficultyDisplayResult> populateDifficultyData(TournamentBeatmap beatmap, LegacyMods mods)
+        private async Task<DifficultyDisplayResult> populateDifficultyData(TournamentBeatmap beatmap, IReadOnlyList<APIMod> mods)
         {
             Task<DifficultyAttributes?> difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, ruleset.Value, mods);
             Task<IReadOnlyList<double?>> freeModTask = populateFreeModData(beatmap);
@@ -550,9 +544,6 @@ namespace osu.Game.Tournament.Components
 
         private bool checkFreeMod()
         {
-            if (Mods.HasFlag(LegacyMods.FreeMod))
-                return true;
-
             if (roundBeatmap == null)
                 return false;
 
@@ -596,7 +587,7 @@ namespace osu.Game.Tournament.Components
 
         protected virtual Drawable[][] CreateLeftData()
         {
-            GetBeatmapInformation(mods, out double bpm, out double length, out _, out _);
+            GetBeatmapInformation(out double bpm, out double length, out _);
 
             return new Drawable[][]
             {
@@ -623,7 +614,7 @@ namespace osu.Game.Tournament.Components
                 return CreateFmDiffPieces(modPosition);
             }
 
-            GetBeatmapInformation(mods, out double _, out double _, out _, out var stats);
+            GetBeatmapInformation(out _, out _, out var stats);
 
             List<(string, string)> diffPieces = new List<(string, string)>(2)
             {
@@ -654,18 +645,12 @@ namespace osu.Game.Tournament.Components
             for (int i = 0; i < freeModPreviews.Length; i++)
             {
                 var combination = freeModPreviews[i];
-                var previewMods = combination.Select(mod => mod.ToMod(instance)).ToArray();
-                var difficulty = new BeatmapDifficulty(beatmap!.Difficulty);
-                foreach (var mod in previewMods.OfType<IApplicableToDifficulty>())
-                    mod.ApplyToDifficulty(difficulty);
-
-                double rate = ModUtils.CalculateRateWithMods(previewMods);
-                var stats = formatDifficulty(difficulty, rate, previewMods.OfType<IApplicableToDifficulty>().Any() ? "*" : "");
+                getBeatmapInformation(combination, instance, out _, out _, out var stats);
                 string label = RoundBeatmap.FormatPreview(combination);
                 double? sr = calculatedFreeModStarRatings.ElementAtOrDefault(i);
 
                 if (!sr.HasValue && combination.Length == 0)
-                    sr = beatmap.StarRating;
+                    sr = beatmap!.StarRating;
                 else if (!sr.HasValue && combination.Length == 1 && combination[0].Settings.Count == 0
                                       && roundBeatmap?.Beatmap?.StarRatingWithAdditionalMods.TryGetValue(label, out double cached) == true)
                     sr = cached;
@@ -820,60 +805,20 @@ namespace osu.Game.Tournament.Components
             }
         }
 
-        protected void GetBeatmapInformation(LegacyMods mods, out double bpm, out double length, out string srExtra, out (string heading, string content)[] stats)
+        protected void GetBeatmapInformation(out double bpm, out double length, out (string heading, string content)[] stats) =>
+            getBeatmapInformation(mods, ruleset.Value.CreateInstance(), out bpm, out length, out stats);
+
+        private void getBeatmapInformation(IReadOnlyList<APIMod> combination, Ruleset instance, out double bpm, out double length, out (string heading, string content)[] stats)
         {
-            bpm = beatmap!.BPM;
-            length = beatmap.Length;
-            string hardRockExtra = "";
-            srExtra = "";
+            var appliedMods = combination.Select(mod => mod.ToMod(instance)).ToArray();
+            var difficulty = new BeatmapDifficulty(beatmap!.Difficulty);
+            foreach (var mod in appliedMods.OfType<IApplicableToDifficulty>())
+                mod.ApplyToDifficulty(difficulty);
 
-            float ar = beatmap.Difficulty.ApproachRate;
-            float cs = beatmap.Difficulty.CircleSize;
-            float od = beatmap.Difficulty.OverallDifficulty;
-            float hp = beatmap.Difficulty.DrainRate;
-
-            if ((mods & LegacyMods.Easy) > 0)
-            {
-                cs /= 2;
-                ar /= 2;
-                od /= 2;
-                hp /= 2;
-                hardRockExtra = "*";
-            }
-
-            if ((mods & LegacyMods.HardRock) > 0)
-            {
-                cs = MathF.Min(cs * 1.3f, 10);
-                ar = MathF.Min(ar * 1.4f, 10);
-                od = MathF.Min(od * 1.4f, 10);
-                hp = MathF.Min(hp * 1.4f, 10);
-                hardRockExtra = "*";
-            }
-
-            double preempt = (int)IBeatmapDifficultyInfo.DifficultyRange(ar, 1800, 1200, 450);
-            double hitWindow = (int)IBeatmapDifficultyInfo.DifficultyRange(od, 80, 50, 20);
-
-            if ((mods & LegacyMods.DoubleTime) > 0)
-            {
-                preempt /= 1.5;
-                hitWindow /= 1.5;
-                bpm *= 1.5f;
-                length /= 1.5f;
-            }
-
-            if ((mods & LegacyMods.HalfTime) > 0)
-            {
-                preempt /= 0.75;
-                hitWindow /= 0.75;
-                bpm *= 0.75f;
-                length /= 0.75f;
-            }
-
-            // temporary local calculation (taken from OsuDifficultyCalculator)
-            ar = (float)(preempt > 1200 ? (1800 - preempt) / 120 : (1200 - preempt) / 150 + 5);
-            od = (float)((80 - hitWindow) / 6);
-
-            stats = formatDifficulty(cs, ar, ruleset.Value.OnlineID is 1 or 3 ? beatmap.Difficulty.OverallDifficulty : od, hp, hardRockExtra);
+            double rate = ModUtils.CalculateRateWithMods(appliedMods);
+            bpm = beatmap.BPM * rate;
+            length = beatmap.Length / rate;
+            stats = formatDifficulty(difficulty, rate, appliedMods.OfType<IApplicableToDifficulty>().Any() ? "*" : "");
         }
 
         private (string, string)[] formatDifficulty(BeatmapDifficulty difficulty, double rate, string marker)

@@ -13,7 +13,6 @@ using osu.Framework.Extensions.ExceptionExtensions;
 using osu.Framework.Extensions.ObjectExtensions;
 using osu.Framework.Logging;
 using osu.Game.Beatmaps;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Database;
 using osu.Game.Online;
 using osu.Game.Online.API;
@@ -246,6 +245,7 @@ namespace osu.Game.Tournament.IPC
             {
                 beatmapLookUpCancellation?.Cancel();
                 pendingBeatmapId = null;
+                Mods.Value = Array.Empty<APIMod>();
                 State.Value = TourneyState.Idle;
 
                 if (currentRoom.Value != null)
@@ -338,7 +338,7 @@ namespace osu.Game.Tournament.IPC
             {
                 case RollEvent rollEvent:
                     var user = client.Room?.Users.SingleOrDefault(u => u.UserID == rollEvent.UserID)?.User ?? APIUser.UnknownUser(rollEvent.UserID);
-                    string text = $"{user.Username} 掷出了 {rollEvent.Result} 点（最大 {rollEvent.Max} 点）。";;
+                    string text = $"{user.Username} 掷出了 {rollEvent.Result} 点（最大 {rollEvent.Max} 点）。";
                     joinedChatChannel.AddNewMessages(new InfoMessage(text));
                     break;
             }
@@ -353,25 +353,18 @@ namespace osu.Game.Tournament.IPC
 
             MultiplayerPlaylistItem item = client.Room.CurrentPlaylistItem;
             int gameplayBeatmapId = client.LocalUser.BeatmapId ?? item.BeatmapID;
-            int gameplayRulesetId = client.LocalUser.RulesetId ?? item.RulesetID;
-
-            RulesetInfo ruleset = rulesets.GetRuleset(gameplayRulesetId)!;
-            Ruleset rulesetInstance = ruleset.CreateInstance();
 
             switchWorkingBeatmap(gameplayBeatmapId);
 
             var existing = Ladder.CurrentMatch.Value?.Round.Value?.Beatmaps.FirstOrDefault(b => b.ID == gameplayBeatmapId);
 
-            var itemMods = client.LocalUser.Mods.Concat(item.RequiredMods).Select(m => m.ToMod(rulesetInstance)).ToArray();
+            var itemMods = client.LocalUser.Mods.Concat(item.RequiredMods).ToArray();
+            if (!Mods.Value.SequenceEqual(itemMods))
+                Mods.Value = itemMods;
 
             if (existing != null)
             {
                 Beatmap.Value = existing.Beatmap;
-                string modStr = existing.Mods;
-
-                var mod = rulesetInstance.CreateModFromAcronym(modStr);
-
-                Mods.Value = mod != null ? rulesetInstance.ConvertToLegacyMods(new[] { mod }) : rulesetInstance.ConvertToLegacyMods(itemMods);
                 return;
             }
 
@@ -393,7 +386,6 @@ namespace osu.Game.Tournament.IPC
                         return;
 
                     Beatmap.Value = new TournamentBeatmap(beatmapSet);
-                    Mods.Value = LegacyMods.None;
                 });
             }, cancellation.Token);
         }

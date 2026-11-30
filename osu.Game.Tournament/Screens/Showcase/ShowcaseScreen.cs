@@ -17,7 +17,6 @@ using osu.Framework.Platform;
 using osu.Framework.Timing;
 using osu.Game.Beatmaps;
 using osu.Game.Beatmaps.ControlPoints;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Configuration;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests;
@@ -66,8 +65,8 @@ namespace osu.Game.Tournament.Screens.Showcase
         private FillFlowContainer nestedLazerSettingContainer = null!;
 
         private MusicController? musicController;
-        private readonly Bindable<IReadOnlyList<Mod>> mods = new Bindable<IReadOnlyList<Mod>>();
-        private readonly Bindable<LegacyMods> legacyMods = new Bindable<LegacyMods>();
+        private ModSettingChangeTracker? modSettingTracker;
+        private readonly Bindable<IReadOnlyList<Mod>> mods = new Bindable<IReadOnlyList<Mod>>(Array.Empty<Mod>());
         private Container showcaseContainer = null!;
         private Container stageContent = null!;
 
@@ -107,14 +106,11 @@ namespace osu.Game.Tournament.Screens.Showcase
 
             mods.BindValueChanged(m =>
             {
-                var ruleset = ladder.Ruleset.Value?.CreateInstance();
-                legacyMods.Value = ruleset!.ConvertToLegacyMods(m.NewValue.ToArray());
-            });
-
-            legacyMods.BindValueChanged(m =>
-            {
-                SongBar.Mods = m.NewValue;
-            });
+                modSettingTracker?.Dispose();
+                modSettingTracker = new ModSettingChangeTracker(m.NewValue);
+                modSettingTracker.SettingChanged += _ => updateSongBarMods();
+                updateSongBarMods();
+            }, true);
 
             ControlPanel.Add(new SettingsCheckbox
             {
@@ -243,10 +239,20 @@ namespace osu.Game.Tournament.Screens.Showcase
             });
         });
 
+        private void updateSongBarMods() => SongBar.Mods = mods.Value.Select(mod => new APIMod(mod)).ToArray();
+
+        protected override void Dispose(bool isDisposing)
+        {
+            modSettingTracker?.Dispose();
+            base.Dispose(isDisposing);
+        }
+
         private void closeInnerLazer()
         {
             if (nestedGame != null)
             {
+                mods.UnbindBindings();
+                mods.Value = Array.Empty<Mod>();
                 showcaseContainer.Remove(nestedGame, true);
                 tournamentGame.ReconnectOnlineClients();
             }
@@ -306,6 +312,11 @@ namespace osu.Game.Tournament.Screens.Showcase
             closeInnerLazer();
 
             base.Hide();
+        }
+
+        protected override void IpcModsChanged(ValueChangedEvent<IReadOnlyList<APIMod>> mods)
+        {
+            // Showcase follows the nested game's mod selection.
         }
 
         protected override void IpcBeatmapChanged(ValueChangedEvent<TournamentBeatmap?> beatmap)
