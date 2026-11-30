@@ -33,11 +33,22 @@ namespace osu.Game.Tournament.Components
             this.rulesets = rulesets;
         }
 
-        public async Task<DifficultyAttributes?> GetDifficultyAsync(
+        public Task<DifficultyAttributes?> GetDifficultyAsync(
             TournamentBeatmap beatmap,
             RulesetInfo ruleset,
             LegacyMods mods,
             bool downloadIfMissing = true,
+            CancellationToken cancellationToken = default)
+        {
+            var apiMods = ruleset.CreateInstance().ConvertFromLegacyMods(normaliseMods(mods)).Select(mod => new APIMod(mod));
+            return GetDifficultyAsync(beatmap, ruleset, apiMods, downloadIfMissing, cancellationToken);
+        }
+
+        internal async Task<DifficultyAttributes?> GetDifficultyAsync(
+            TournamentBeatmap beatmap,
+            RulesetInfo ruleset,
+            IEnumerable<APIMod> mods,
+            bool downloadIfMissing,
             CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(beatmap);
@@ -46,13 +57,11 @@ namespace osu.Game.Tournament.Components
             if (!await beatmapManager.EnsureBeatmapAsync(beatmap, downloadIfMissing, cancellationToken).ConfigureAwait(false))
                 return null;
 
-            LegacyMods normalisedMods = normaliseMods(mods);
-
             var lookup = new DifficultyCacheLookup(
                 beatmap.OnlineID,
                 beatmap.MD5Hash,
                 ruleset.ShortName,
-                normalisedMods);
+                JsonConvert.SerializeObject(mods.OrderBy(mod => mod.Acronym)));
 
             return await GetAsync(lookup, cancellationToken).ConfigureAwait(false);
         }
@@ -99,7 +108,7 @@ namespace osu.Game.Tournament.Components
 
                 WorkingBeatmap workingBeatmap = beatmapManager.GetWorkingBeatmap(beatmap);
                 Ruleset ruleset = rulesetInfo.CreateInstance();
-                Mod[] convertedMods = ruleset.ConvertFromLegacyMods(lookup.Mods).ToArray();
+                Mod[] convertedMods = JsonConvert.DeserializeObject<APIMod[]>(lookup.Mods)!.Select(mod => mod.ToMod(ruleset)).ToArray();
 
                 return ruleset.CreateDifficultyCalculator(workingBeatmap).Calculate(convertedMods, cancellationToken);
             }, cancellationToken)!;
@@ -116,7 +125,7 @@ namespace osu.Game.Tournament.Components
             int OnlineID,
             string MD5Hash,
             string RulesetShortName,
-            LegacyMods Mods);
+            string Mods);
 
         private readonly record struct TimedDifficultyLookup(int OnlineID, string MD5Hash, string RulesetShortName, string Mods);
     }

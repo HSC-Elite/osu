@@ -11,7 +11,6 @@ using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Logging;
 using osu.Framework.Threading;
-using osu.Game.Beatmaps.Legacy;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Scoring;
@@ -212,9 +211,7 @@ namespace osu.Game.Tournament.Components
                 if (beatmap == null || rulesetInfo == null)
                     return null;
 
-                Ruleset ruleset = rulesetInfo.CreateInstance();
-                LegacyMods mods = ruleset.ConvertToLegacyMods(score.Mods);
-                difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, rulesetInfo, mods, downloadIfMissing: false);
+                difficultyTask = difficultyCache.GetDifficultyAsync(beatmap, rulesetInfo, score.APIMods, downloadIfMissing: false);
                 finalDifficultyTasks[player.UserId] = difficultyTask;
 
                 int generation = requestGeneration;
