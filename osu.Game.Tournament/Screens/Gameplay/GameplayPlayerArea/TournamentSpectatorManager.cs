@@ -71,6 +71,10 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         private readonly Dictionary<int, double> lastClockTimes = new Dictionary<int, double>();
         private double stalledAfterResults;
         private const double results_stall_timeout = 10000;
+        private const double idle_slot_log_delay = 3000;
+        private readonly Dictionary<(TournamentPlayerSlot Slot, int UserId), (double Since, bool Logged)> idleSlots = new();
+        private double nextIdleSlotCheck;
+
         private readonly HashSet<int> watchedUsers = new HashSet<int>();
         private readonly IBindableDictionary<int, SpectatorState> watchedUserStates = new BindableDictionary<int, SpectatorState>();
 
@@ -114,7 +118,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             resetSpectatorComponents();
 
             foreach (var slot in newSlotArray)
-                slot.ResetToIdle();
+                slot.ResetToIdle("spectator session restarted");
 
             masterClockContainer = new MasterGameplayClockContainer(beatmap, 0);
             syncManager = new SpectatorSyncManager(masterClockContainer)
@@ -196,7 +200,10 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             if (!IsLoaded)
                 return;
 
-            ResetAllSlots();
+            if (ipc.State.Value == TourneyState.Playing)
+                Logger.Log($"Tournament spectator: re-spectate requested; {ipc.SpectatorLogContext}");
+
+            ResetAllSlots("re-spectate requested");
 
             foreach (int userId in watchedUsers.ToArray())
             {
@@ -208,12 +215,12 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             }
         }
 
-        public void ResetAllSlots()
+        public void ResetAllSlots(string reason = "tournament returned to Idle")
         {
             cleanupAllGameplay();
 
             foreach (var slot in slots)
-                slot.ResetToIdle();
+                slot.ResetToIdle(reason);
         }
 
         public void ResetSlot(int userId)
@@ -221,12 +228,12 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             cleanupGameplay(userId);
 
             if (slotsByUserId.TryGetValue(userId, out var slot))
-                slot.ResetToIdle();
+                slot.ResetToIdle("player slot reset requested");
         }
 
         public void PanicToIdle()
         {
-            ResetAllSlots();
+            ResetAllSlots("operator reset tournament to Idle");
             ipc.State.Value = TourneyState.Idle;
         }
 
@@ -255,6 +262,58 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
                 ipc.State.Value = TourneyState.Playing;
 
             updateResultsStall();
+            checkIdleSlots();
+        }
+
+        private void checkIdleSlots()
+        {
+            if (ipc.State.Value != TourneyState.Playing)
+            {
+                idleSlots.Clear();
+                nextIdleSlotCheck = 0;
+                return;
+            }
+
+            double now = Time.Current;
+            if (now < nextIdleSlotCheck)
+                return;
+
+            nextIdleSlotCheck = now + 1000;
+
+            foreach (var key in idleSlots.Keys.ToArray())
+            {
+                if (!slotsByUserId.TryGetValue(key.UserId, out var slot) || slot != key.Slot)
+                    idleSlots.Remove(key);
+            }
+
+            foreach (var (userId, slot) in slotsByUserId)
+            {
+                var key = (slot, userId);
+                if (slot.HasGameplay)
+                {
+                    if (idleSlots.Remove(key, out var idle) && idle.Logged)
+                        logSlotEvent(slot, userId, $"gameplay presentation restored after {now - idle.Since:0}ms");
+
+                    continue;
+                }
+
+                if (!idleSlots.TryGetValue(key, out var missing))
+                    idleSlots.Add(key, (now, false));
+                else if (!missing.Logged && now - missing.Since >= idle_slot_log_delay)
+                {
+                    idleSlots[key] = (missing.Since, true);
+                    logSlotEvent(slot, userId, $"occupied slot has no gameplay presentation for {now - missing.Since:0}ms");
+                }
+            }
+        }
+
+        private void logSlotEvent(TournamentPlayerSlot slot, int userId, string description)
+        {
+            watchedUserStates.TryGetValue(userId, out var state);
+            Logger.Log($"Tournament spectator: {description}; user={userId} slot={slot.TeamColour}/{slot.Index + 1} " +
+                       $"roomUserState={findRoomPlayer(userId)?.PlayerStatus} watchRequested={watchedUsers.Contains(userId)} " +
+                       $"streamState={state?.State} streamBeatmap={state?.BeatmapID} streamRuleset={state?.RulesetID} " +
+                       $"hasGameplay={slot.HasGameplay} playerLoaded={slot.PlayerLoaded}; {ipc.SpectatorLogContext}");
         }
 
         private void updateResultsStall()
@@ -327,7 +386,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             cleanupGameplay(userId);
 
             if (slotsByUserId.Remove(userId, out var slot) && slots.Contains(slot))
-                slot.ResetToIdle();
+                slot.ResetToIdle("player removed from spectator roster");
 
             userMap.Remove(userId);
             watchedUsers.Remove(userId);
@@ -413,7 +472,14 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
                 case NotifyDictionaryChangedAction.Add:
                 case NotifyDictionaryChangedAction.Replace:
                     foreach ((int userId, SpectatorState state) in e.NewItems.AsNonNull())
+                    {
+                        if (ipc.State.Value == TourneyState.Playing
+                            && state.State is SpectatedUserState.Idle or SpectatedUserState.Quit
+                            && slotsByUserId.TryGetValue(userId, out var slot))
+                            logSlotEvent(slot, userId, $"spectator stream reported {state.State}");
+
                         onUserStateChanged(userId, state);
+                    }
                     break;
             }
         }

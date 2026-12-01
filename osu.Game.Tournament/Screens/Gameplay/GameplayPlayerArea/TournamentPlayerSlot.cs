@@ -12,6 +12,7 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.IO.Stores;
 using osu.Framework.Input.Events;
+using osu.Framework.Logging;
 using osu.Framework.Utils;
 using osu.Game.Screens;
 using osu.Game.Tournament.IO;
@@ -90,7 +91,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         public void ApplySlotInfo(TournamentPlayerSlotInfo info)
         {
             if (UserId != info.User?.UserId)
-                ResetToIdle();
+                ResetToIdle($"assignment changed to user={info.User?.UserId.ToString() ?? "none"}");
 
             UserId = info.User?.UserId;
         }
@@ -108,8 +109,11 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             bindCombo(presentation.Combo);
         }
 
-        public void ResetToIdle()
+        public void ResetToIdle(string reason)
         {
+            if (HasGameplay && ipc.State.Value == TourneyState.Playing)
+                Logger.Log($"Tournament spectator: slot reset to Idle; reason={reason}; user={UserId} slot={TeamColour}/{Index + 1}; {ipc.SpectatorLogContext}");
+
             bindCombo(null);
 
             if (stack.CurrentScreen != idleScreen)

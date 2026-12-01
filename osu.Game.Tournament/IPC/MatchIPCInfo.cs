@@ -69,6 +69,8 @@ namespace osu.Game.Tournament.IPC
         // IPC sources can override this when their state is controlled externally.
         internal virtual bool UsesLocalGameplayCompletion => true;
 
+        internal virtual string SpectatorLogContext => $"tourneyState={State.Value} beatmap={Beatmap.Value?.OnlineID}";
+
         internal bool ServerResultsReady { get; private set; }
 
         protected void NotifyServerResultsReady()

@@ -226,14 +226,39 @@ namespace osu.Game.Tournament.IPC
 
         private void onUserJoined(MultiplayerRoomUser user) => updateUsers();
 
-        private void onUserLeft(MultiplayerRoomUser user) => updateUsers();
+        internal override string SpectatorLogContext =>
+            $"{base.SpectatorLogContext} room={client.Room?.RoomID ?? currentRoom.Value?.RoomID} roomState={client.Room?.State} " +
+            $"playlistItem={client.Room?.Settings.PlaylistItemId} roomConnected={client.IsConnected.Value} localUserState={client.LocalUser?.State}";
 
-        private void onUserStateChanged(MultiplayerRoomUser user, MultiplayerUserState state) => updateUsers();
+        private void onUserLeft(MultiplayerRoomUser user)
+        {
+            logRoomPlayerEvent(user, "UserLeft (server did not report a cause)");
+            updateUsers();
+        }
+
+        private void onUserStateChanged(MultiplayerRoomUser user, MultiplayerUserState state)
+        {
+            if (state is MultiplayerUserState.Idle or MultiplayerUserState.Spectating
+                && RoomPlayers.Any(p => p.UserId == user.UserID && p.PlayerStatus == MultiplayerUserState.Playing))
+                logRoomPlayerEvent(user, $"UserStateChanged Playing -> {state}");
+
+            updateUsers();
+        }
+
+        private void logRoomPlayerEvent(MultiplayerRoomUser user, string reason)
+        {
+            if (State.Value != TourneyState.Playing && client.Room?.State != MultiplayerRoomState.Playing)
+                return;
+
+            Logger.Log($"Tournament spectator: {reason}; user={user.UserID} userState={user.State}; {SpectatorLogContext}");
+        }
 
         private void onResultsReady() => NotifyServerResultsReady();
 
         private void onUserKicked(MultiplayerRoomUser user)
         {
+            logRoomPlayerEvent(user, "UserKicked");
+
             if (user.UserID == api.LocalUser.Value.Id)
                 joinCancelled = true;
 
@@ -246,6 +271,9 @@ namespace osu.Game.Tournament.IPC
 
             if (client.Room == null)
             {
+                if (State.Value == TourneyState.Playing)
+                    Logger.Log($"Tournament spectator: multiplayer room cleared; {SpectatorLogContext}");
+
                 beatmapLookUpCancellation?.Cancel();
                 pendingBeatmapId = null;
                 Mods.Value = Array.Empty<APIMod>();
@@ -277,6 +305,9 @@ namespace osu.Game.Tournament.IPC
 
         private void onGameplayAborted(GameplayAbortReason reason)
         {
+            if (State.Value == TourneyState.Playing)
+                Logger.Log($"Tournament spectator: gameplay aborted; reason={reason}; {SpectatorLogContext}");
+
             State.Value = TourneyState.Idle;
         }
 
