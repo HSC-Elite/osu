@@ -7,7 +7,8 @@ using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Shapes;
 using osu.Game.Graphics;
-using osu.Game.Graphics.UserInterfaceV2;
+using osu.Game.Rulesets;
+using osu.Game.Screens.Play.HUD;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
 using osu.Game.Tournament.Models;
@@ -20,6 +21,12 @@ namespace osu.Game.Tournament.Screens.Editors
     {
         protected override BindableList<ModMultiplierSetting> Storage => LadderInfo.ModMultiplierSettings;
 
+        [Cached]
+        private readonly TournamentModSelectOverlay selector = new TournamentModSelectOverlay { SingleMod = true, Depth = float.MinValue };
+
+        [BackgroundDependencyLoader]
+        private void load() => AddInternal(selector);
+
         protected override ModMultiplierSettingsRow CreateDrawable(ModMultiplierSetting model) => new ModMultiplierSettingsRow(model);
 
         public partial class ModMultiplierSettingsRow : CompositeDrawable, IModelBacked<ModMultiplierSetting>
@@ -29,6 +36,12 @@ namespace osu.Game.Tournament.Screens.Editors
 
             [Resolved]
             private IDialogOverlay? dialogOverlay { get; set; }
+
+            [Resolved]
+            private TournamentModSelectOverlay selector { get; set; } = null!;
+
+            private readonly ModDisplay display = new ModDisplay();
+            private readonly Bindable<RulesetInfo?> ruleset = new Bindable<RulesetInfo?>();
 
             public ModMultiplierSetting Model { get; }
 
@@ -57,11 +70,27 @@ namespace osu.Game.Tournament.Screens.Editors
                         AutoSizeAxes = Axes.Y,
                         Children = new Drawable[]
                         {
-                            new LabelledTextBox
+                            new Container
                             {
-                                Width = 0.3f,
-                                Label = "Mod",
-                                Current = Model.ModAcronym,
+                                Size = new Vector2(100, 40),
+                                Child = display,
+                            },
+                            new TourneyButton
+                            {
+                                RelativeSizeAxes = Axes.None,
+                                Width = 120,
+                                Text = "Select mod",
+                                Action = () =>
+                                {
+                                    if (ruleset.Value == null)
+                                        return;
+
+                                    selector.Edit(ruleset.Value, Model.Mod == null ? [] : [Model.Mod], mods =>
+                                    {
+                                        Model.Mod = mods[0];
+                                        updateDisplay();
+                                    });
+                                },
                             },
                             new SettingsSlider<double>
                             {
@@ -87,6 +116,17 @@ namespace osu.Game.Tournament.Screens.Editors
                     }
                 };
             }
+
+            [BackgroundDependencyLoader]
+            private void load()
+            {
+                ruleset.BindTo(ladderInfo.Ruleset);
+                ruleset.BindValueChanged(_ => updateDisplay(), true);
+            }
+
+            private void updateDisplay() => display.Current.Value = Model.Mod != null && ruleset.Value != null
+                ? [Model.Mod.ToMod(ruleset.Value.CreateInstance())]
+                : [];
         }
     }
 }

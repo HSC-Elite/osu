@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using osu.Framework.Bindables;
+using osu.Game.Online.API;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
 
@@ -66,8 +67,14 @@ namespace osu.Game.Tournament.Models
 
         public BindableList<ModMultiplierSetting> ModMultiplierSettings { get; } = new BindableList<ModMultiplierSetting>();
 
+        public double? GetModMultiplier(Mod mod)
+        {
+            var apiMod = new APIMod(mod);
+            return ModMultiplierSettings.FirstOrDefault(setting => setting.Matches(apiMod))?.Multiplier.Value;
+        }
+
         public double GetScoreMultiplier(IEnumerable<Mod> mods) => mods.Aggregate(1.0, (value, mod) =>
-            value * (ModMultiplierSettings.FirstOrDefault(setting => setting.ModAcronym.Value == mod.Acronym)?.Multiplier.Value ?? 1.0));
+            value * (GetModMultiplier(mod) ?? 1.0));
 
         public Bindable<bool> EnableRoundPreview = new Bindable<bool>();
 
