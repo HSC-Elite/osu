@@ -23,6 +23,7 @@ using osu.Game.Online.API.Requests;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Overlays;
 using osu.Game.Overlays.Settings;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Screens.Menu;
 using osu.Game.Tournament.Models;
@@ -221,6 +222,7 @@ namespace osu.Game.Tournament.Screens.Showcase
 
             nestedGame.OnLoadComplete += _ =>
             {
+                SongBar.SetRulesetSource(nestedGame.Dependencies.Get<IBindable<RulesetInfo>>());
                 musicController = nestedGame.Dependencies.Get<MusicController>();
 
                 musicController.TrackChanged += beatmapChanged;
@@ -251,6 +253,7 @@ namespace osu.Game.Tournament.Screens.Showcase
         {
             if (nestedGame != null)
             {
+                SongBar.SetRulesetSource(null);
                 mods.UnbindBindings();
                 mods.Value = Array.Empty<Mod>();
                 showcaseContainer.Remove(nestedGame, true);

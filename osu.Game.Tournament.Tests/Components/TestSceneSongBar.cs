@@ -2,9 +2,11 @@
 // See the LICENCE file in the repository root for full licence text.
 
 using NUnit.Framework;
+using osu.Framework.Bindables;
 using osu.Framework.Graphics;
 using osu.Framework.Testing;
 using osu.Game.Online.API;
+using osu.Game.Rulesets;
 using osu.Game.Rulesets.Catch;
 using osu.Game.Rulesets.Mania;
 using osu.Game.Rulesets.Osu;
@@ -74,6 +76,18 @@ namespace osu.Game.Tournament.Tests.Components
 
             AddStep("unset mods", () => songBar.Mods = []);
 
+            var showcaseRuleset = new Bindable<RulesetInfo>(new ManiaRuleset().RulesetInfo);
+            AddStep("use osu bracket and mania showcase", () =>
+            {
+                Ruleset.Value = new OsuRuleset().RulesetInfo;
+                songBar.SetRulesetSource(showcaseRuleset);
+            });
+            AddAssert("show mania stats", () => songBar.FirstStat, () => Is.EqualTo("准度要求"));
+            AddStep("switch showcase to catch", () => showcaseRuleset.Value = new CatchRuleset().RulesetInfo);
+            AddAssert("follow showcase switch", () => songBar.FirstStat, () => Is.EqualTo("水果大小"));
+            AddStep("close showcase", () => songBar.SetRulesetSource(null));
+            AddAssert("restore bracket stats", () => songBar.FirstStat, () => Is.EqualTo("圆圈大小"));
+
             AddStep("set null beatmap", () => songBar.Beatmap = null);
 
             AddStep("set ruleset to osu", () => Ruleset.Value = new OsuRuleset().RulesetInfo);
@@ -84,6 +98,15 @@ namespace osu.Game.Tournament.Tests.Components
 
         private partial class InspectableSongBar : SongBar
         {
+            public string FirstStat
+            {
+                get
+                {
+                    GetBeatmapInformation(out _, out _, out var stats);
+                    return stats[0].heading;
+                }
+            }
+
             public (double Bpm, double Length) BpmAndLength
             {
                 get

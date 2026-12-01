@@ -65,7 +65,15 @@ namespace osu.Game.Tournament.Components
         protected LadderInfo Ladder { get; private set; } = null!;
 
         [Resolved]
-        private IBindable<RulesetInfo> ruleset { get; set; } = null!;
+        private IBindable<RulesetInfo> tournamentRuleset { get; set; } = null!;
+
+        private readonly Bindable<RulesetInfo> ruleset = new Bindable<RulesetInfo>();
+
+        public void SetRulesetSource(IBindable<RulesetInfo>? source)
+        {
+            ruleset.UnbindBindings();
+            ruleset.BindTarget = source ?? tournamentRuleset;
+        }
 
         [Resolved]
         private TournamentBeatmapDifficultyCache difficultyCache { get; set; } = null!;
@@ -125,6 +133,7 @@ namespace osu.Game.Tournament.Components
         [BackgroundDependencyLoader]
         private void load()
         {
+            SetRulesetSource(null);
             Anchor = Anchor.BottomCentre;
             Origin = Anchor.BottomCentre;
 
@@ -366,6 +375,8 @@ namespace osu.Game.Tournament.Components
         protected override void LoadComplete()
         {
             base.LoadComplete();
+
+            ruleset.BindValueChanged(_ => refreshContent());
 
             leftArrow.MoveToX(-25, 1500, Easing.Out).Then().MoveToX(0, 1500, Easing.In).Loop();
             rightArrow.MoveToX(25, 1500, Easing.Out).Then().MoveToX(0, 1500, Easing.In).Loop();
