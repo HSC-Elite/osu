@@ -530,8 +530,6 @@ namespace osu.Game.Tournament.Screens.Gameplay
             if (playerGrid == null)
                 return;
 
-            cancelScheduledWindowAnimations();
-
             foreach (var slot in playerSlots)
             {
                 MatchRoomPlayerInfo? user = IPC.RoomPlayers

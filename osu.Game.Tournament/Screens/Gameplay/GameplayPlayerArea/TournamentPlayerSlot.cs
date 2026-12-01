@@ -90,10 +90,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         public void ApplySlotInfo(TournamentPlayerSlotInfo info)
         {
             if (UserId != info.User?.UserId)
-            {
                 ResetToIdle();
-                ResetWindowTransform();
-            }
 
             UserId = info.User?.UserId;
         }
