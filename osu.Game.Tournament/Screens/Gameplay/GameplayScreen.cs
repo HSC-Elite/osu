@@ -186,22 +186,6 @@ namespace osu.Game.Tournament.Screens.Gameplay
                     Text = "Toggle warmup",
                     Action = () => warmup.Toggle()
                 },
-                new TourneyButton
-                {
-                    RelativeSizeAxes = Axes.X,
-                    Text = "Toggle chat",
-                    Action = () =>
-                    {
-                        if (!chat.IsPresent)
-                        {
-                            chat.Expand();
-                        }
-                        else
-                        {
-                            chat.Contract();
-                        }
-                    }
-                },
                 new SettingsSlider<int>
                 {
                     LabelText = "Player Area width",
@@ -364,7 +348,9 @@ namespace osu.Game.Tournament.Screens.Gameplay
             using (SongBar.BeginDelayedSequence(200))
             {
                 SongBar.FadeIn(200);
-                chat.Expand();
+
+                if (IsStageActive && State.Value != TourneyState.Playing)
+                    chat.Expand();
             }
 
             roundPreviewShow = false;
@@ -455,6 +441,8 @@ namespace osu.Game.Tournament.Screens.Gameplay
                 return;
 
             scheduledContract?.Cancel();
+
+            HideRoundPreview();
 
             if (IsStageActive)
                 chat.Contract();
