@@ -97,6 +97,7 @@ namespace osu.Game.Tournament.Components
         private RoundBeatmap? roundBeatmap;
 
         private IReadOnlyList<APIMod> mods = Array.Empty<APIMod>();
+        private IReadOnlyList<APIMod> displayMods = Array.Empty<APIMod>();
 
         private APIMod[][] freeModPreviews = Array.Empty<APIMod[]>();
         private double? calculatedStarRating;
@@ -416,6 +417,7 @@ namespace osu.Game.Tournament.Components
             calculatedFreeModStarRatings = Array.Empty<double?>();
 
             roundBeatmap = Ladder.CurrentMatch.Value?.Round.Value?.Beatmaps.FirstOrDefault(b => b.ID == beatmap?.OnlineID);
+            displayMods = roundBeatmap?.GetModsForDisplay(ruleset.Value.CreateInstance()) ?? mods;
 
             if (roundBeatmap != null)
             {
@@ -493,7 +495,7 @@ namespace osu.Game.Tournament.Components
                 return;
             }
 
-            populateDifficultyData(tournamentBeatmap, mods).ContinueWith(task =>
+            populateDifficultyData(tournamentBeatmap, displayMods).ContinueWith(task =>
             {
                 if (task.IsFaulted)
                     Logger.Error(task.Exception, "Failed to populate beatmap difficulty data");
@@ -817,7 +819,7 @@ namespace osu.Game.Tournament.Components
         }
 
         protected void GetBeatmapInformation(out double bpm, out double length, out (string heading, string content)[] stats) =>
-            getBeatmapInformation(mods, ruleset.Value.CreateInstance(), out bpm, out length, out stats);
+            getBeatmapInformation(displayMods, ruleset.Value.CreateInstance(), out bpm, out length, out stats);
 
         private void getBeatmapInformation(IReadOnlyList<APIMod> combination, Ruleset instance, out double bpm, out double length, out (string heading, string content)[] stats)
         {

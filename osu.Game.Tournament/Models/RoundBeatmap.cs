@@ -7,6 +7,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using osu.Game.Beatmaps.Legacy;
 using osu.Game.Online.API;
+using osu.Game.Rulesets;
 
 namespace osu.Game.Tournament.Models
 {
@@ -20,6 +21,12 @@ namespace osu.Game.Tournament.Models
         public TournamentScoringMode ScoringMode = TournamentScoringMode.Score;
 
         public List<APIMod[]> FreeModPreviews = new List<APIMod[]>();
+
+        internal IReadOnlyList<APIMod> GetModsForDisplay(Ruleset ruleset)
+        {
+            var mod = ruleset.CreateModFromAcronym(Mods);
+            return mod == null ? Array.Empty<APIMod>() : new[] { new APIMod(mod) };
+        }
 
         [JsonProperty("AllowFreeMods")]
         private LegacyMods LegacyFreeModPreviews

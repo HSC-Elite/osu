@@ -319,7 +319,7 @@ namespace osu.Game.Tournament.Screens.Showcase
 
         protected override void IpcModsChanged(ValueChangedEvent<IReadOnlyList<APIMod>> mods)
         {
-            // Showcase follows the nested game's mod selection.
+            // Showcase follows the nested game's mod selection for maps outside the bracket.
         }
 
         protected override void IpcBeatmapChanged(ValueChangedEvent<TournamentBeatmap?> beatmap)

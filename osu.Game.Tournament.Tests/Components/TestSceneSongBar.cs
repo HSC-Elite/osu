@@ -88,6 +88,13 @@ namespace osu.Game.Tournament.Tests.Components
             AddStep("close showcase", () => songBar.SetRulesetSource(null));
             AddAssert("restore bracket stats", () => songBar.FirstStat, () => Is.EqualTo("圆圈大小"));
 
+            AddStep("show bracket DT with a different external DT speed", () =>
+            {
+                Ladder.CurrentMatch.Value!.Round.Value!.Beatmaps.Add(new RoundBeatmap { ID = ladderBeatmap.OnlineID, Mods = "DT" });
+                songBar.Mods = [new APIMod { Acronym = "DT", Settings = { ["speed_change"] = 1.2 } }];
+            });
+            AddAssert("bracket DT sets BPM", () => songBar.BpmAndLength.Bpm, () => Is.EqualTo(133 * 1.5).Within(0.01));
+
             AddStep("set null beatmap", () => songBar.Beatmap = null);
 
             AddStep("set ruleset to osu", () => Ruleset.Value = new OsuRuleset().RulesetInfo);
