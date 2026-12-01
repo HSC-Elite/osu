@@ -209,6 +209,7 @@ namespace osu.Game.Tournament.IPC
             State.BindValueChanged(_ => captureResultContext(), true);
 
             client.RoomUpdated += onRoomUpdated;
+            client.MatchRoomStateChanged += onMatchRoomStateChanged;
             client.SettingsChanged += onSettingsChanged;
             client.ItemChanged += onItemChanged;
             client.GameplayAborted += onGameplayAborted;
@@ -220,6 +221,8 @@ namespace osu.Game.Tournament.IPC
             client.ResultsReady += onResultsReady;
             client.MatchEvent += onMatchEvent;
         }
+
+        private void onMatchRoomStateChanged(MatchRoomState state) => updateUsers();
 
         private void onUserJoined(MultiplayerRoomUser user) => updateUsers();
 
@@ -502,6 +505,7 @@ namespace osu.Game.Tournament.IPC
             if (client.IsNotNull())
             {
                 client.RoomUpdated -= onRoomUpdated;
+                client.MatchRoomStateChanged -= onMatchRoomStateChanged;
                 client.SettingsChanged -= onSettingsChanged;
                 client.ItemChanged -= onItemChanged;
                 client.GameplayAborted -= onGameplayAborted;
@@ -534,12 +538,23 @@ namespace osu.Game.Tournament.IPC
             }
 
             var activeUsers = client.Room.Users.Where(p => p.State != MultiplayerUserState.Spectating).ToArray();
+            IEnumerable<MultiplayerRoomUser> orderedUsers = activeUsers;
+
+            if (client.Room.MatchState is StandardMatchRoomState { Slots: int?[] slotUserIds })
+            {
+                orderedUsers = activeUsers.OrderBy(user =>
+                {
+                    int roomSlotIndex = Array.IndexOf(slotUserIds, (int?)user.UserID);
+                    return roomSlotIndex >= 0 ? roomSlotIndex : int.MaxValue;
+                });
+            }
+
             var slotByUserId = new Dictionary<int, (TeamColour Team, int SlotIndex)>();
 
-            foreach ((TeamColour team, int slotIndex, MultiplayerRoomUser user) in activeUsers
+            foreach ((TeamColour team, int slotIndex, MultiplayerRoomUser user) in orderedUsers
                                                                                    .Where(user => GetTeamIds(TeamColour.Red).Contains(user.UserID))
                                                                                    .Select((user, index) => (TeamColour.Red, index, user))
-                                                                                   .Concat(activeUsers
+                                                                                   .Concat(orderedUsers
                                                                                            .Where(user => GetTeamIds(TeamColour.Blue).Contains(user.UserID))
                                                                                            .Select((user, index) => (TeamColour.Blue, index, user))))
             {
