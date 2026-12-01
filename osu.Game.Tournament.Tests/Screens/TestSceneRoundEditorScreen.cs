@@ -31,6 +31,11 @@ namespace osu.Game.Tournament.Tests.Screens
             AddAssert("saved HDHR and NM separately", () => model.FreeModPreviews.Count == 2
                 && model.FreeModPreviews[0].Select(mod => mod.Acronym).Order().SequenceEqual(new[] { "HD", "HR" })
                 && model.FreeModPreviews[1].Length == 0);
+            AddStep("edit first combination", () => button("Edit").TriggerClick());
+            AddAssert("selector opens with saved mods", () => selector.SelectedMods.Value.Select(mod => mod.Acronym).Order().SequenceEqual(new[] { "HD", "HR" }));
+            AddStep("close selector", selector.Hide);
+            AddStep("remove first combination", () => button("Remove").TriggerClick());
+            AddAssert("NM preview remains", () => model.FreeModPreviews.Single().Length == 0);
         }
 
         [BackgroundDependencyLoader]

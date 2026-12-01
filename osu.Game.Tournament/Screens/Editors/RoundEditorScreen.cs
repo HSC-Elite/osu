@@ -18,6 +18,9 @@ using osu.Game.Overlays;
 using osu.Game.Overlays.Mods;
 using osu.Game.Overlays.Settings;
 using osu.Game.Rulesets;
+using osu.Game.Rulesets.Mods;
+using osu.Game.Screens.Play.HUD;
+using osu.Game.Screens.Select;
 using osu.Game.Tournament.Components;
 using osu.Game.Tournament.Models;
 using osu.Game.Tournament.Screens.Editors.Components;
@@ -44,10 +47,11 @@ namespace osu.Game.Tournament.Screens.Editors
             {
                 TopLevelContent.Add(new TourneyButton
                 {
-                    Anchor = Anchor.BottomRight,
-                    Origin = Anchor.BottomRight,
+                    Anchor = Anchor.BottomLeft,
+                    Origin = Anchor.BottomLeft,
+                    Margin = new MarginPadding { Left = 16, Bottom = 12 },
                     RelativeSizeAxes = Axes.None,
-                    Width = 230,
+                    Size = new Vector2(400, 48),
                     Text = "Save combination",
                     Action = () =>
                     {
@@ -236,6 +240,7 @@ namespace osu.Game.Tournament.Screens.Editors
                     private LadderInfo ladder { get; set; } = null!;
 
                     private readonly FillFlowContainer previewRows;
+                    private readonly Bindable<RulesetInfo?> previewRuleset = new Bindable<RulesetInfo?>();
 
                     private readonly Bindable<TournamentScoringMode> scoringMode = new Bindable<TournamentScoringMode>();
 
@@ -304,8 +309,10 @@ namespace osu.Game.Tournament.Screens.Editors
                                     },
                                     new FillFlowContainer
                                     {
-                                        AutoSizeAxes = Axes.Both,
+                                        RelativeSizeAxes = Axes.X,
+                                        AutoSizeAxes = Axes.Y,
                                         Direction = FillDirection.Vertical,
+                                        Spacing = new Vector2(0, 8),
                                         Children = new Drawable[]
                                         {
                                             new OsuSpriteText { Text = "SongBar FM previews" },
@@ -313,11 +320,13 @@ namespace osu.Game.Tournament.Screens.Editors
                                             {
                                                 AutoSizeAxes = Axes.Both,
                                                 Direction = FillDirection.Vertical,
+                                                Spacing = new Vector2(0, 6),
                                             },
                                             new TourneyButton
                                             {
                                                 RelativeSizeAxes = Axes.None,
                                                 Width = 200,
+                                                Margin = new MarginPadding(),
                                                 Text = "Add combination",
                                                 Action = () => editPreview(null),
                                             },
@@ -397,7 +406,8 @@ namespace osu.Game.Tournament.Screens.Editors
                         scoringMode.Value = Model.ScoringMode;
                         scoringMode.BindValueChanged(mode => Model.ScoringMode = mode.NewValue);
 
-                        refreshPreviews();
+                        previewRuleset.BindTo(ladder.Ruleset);
+                        previewRuleset.BindValueChanged(_ => refreshPreviews(), true);
                     }
 
                     private void editPreview(int? index)
@@ -419,26 +429,35 @@ namespace osu.Game.Tournament.Screens.Editors
                     private void refreshPreviews()
                     {
                         previewRows.Clear();
+                        var ruleset = previewRuleset.Value?.CreateInstance();
+                        if (ruleset == null)
+                            return;
+
                         for (int i = 0; i < Model.FreeModPreviews.Count; i++)
                         {
                             int index = i;
+                            var combination = Model.FreeModPreviews[index];
                             previewRows.Add(new FillFlowContainer
                             {
                                 AutoSizeAxes = Axes.Both,
                                 Direction = FillDirection.Horizontal,
+                                Spacing = new Vector2(8, 0),
                                 Children = new Drawable[]
                                 {
+                                    new PreviewModDisplay(combination.Length == 0 ? [new ModNoMod()] : combination.Select(mod => mod.ToMod(ruleset)).ToArray()),
                                     new TourneyButton
                                     {
                                         RelativeSizeAxes = Axes.None,
-                                        Width = 300,
-                                        Text = RoundBeatmap.FormatPreview(Model.FreeModPreviews[index]),
+                                        Width = 100,
+                                        Margin = new MarginPadding(),
+                                        Text = "Edit",
                                         Action = () => editPreview(index),
                                     },
                                     new TourneyButton
                                     {
                                         RelativeSizeAxes = Axes.None,
                                         Width = 100,
+                                        Margin = new MarginPadding(),
                                         Text = "Remove",
                                         Action = () =>
                                         {
@@ -448,6 +467,37 @@ namespace osu.Game.Tournament.Screens.Editors
                                     },
                                 },
                             });
+                        }
+                    }
+
+                    private partial class PreviewModDisplay : Container
+                    {
+                        private readonly ModDisplay icons;
+                        private readonly FooterButtonMods.ModCountText overflow;
+
+                        public PreviewModDisplay(Mod[] mods)
+                        {
+                            Size = new Vector2(300, 40);
+                            Masking = true;
+                            Children = new Drawable[]
+                            {
+                                icons = new ModDisplay
+                                {
+                                    Anchor = Anchor.CentreLeft,
+                                    Origin = Anchor.CentreLeft,
+                                    Current = { Value = mods },
+                                },
+                                overflow = new FooterButtonMods.ModCountText { Mods = { Value = mods } },
+                            };
+                        }
+
+                        protected override void Update()
+                        {
+                            base.Update();
+                            if (icons.DrawWidth > DrawWidth)
+                                overflow.Show();
+                            else
+                                overflow.Hide();
                         }
                     }
 
