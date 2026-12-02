@@ -46,6 +46,7 @@ namespace osu.Game.Tournament.StableClient
         public event Action<bReplayFrameBundle>? OnReplayFramesReceived;
         public event Action<MultiplayerMatch>? OnMatchCreated;
         public event Action<MultiplayerMatch>? OnMatchUpdated;
+        public event Action? OnMatchComplete;
         public event Action<int>? OnMatchDisbanded;
         public event Action<StableUserStatus>? OnUserStatusChanged;
         public event Action<bMessage>? OnMessageReceived;
@@ -301,6 +302,10 @@ namespace osu.Game.Tournament.StableClient
                         OnMatchUpdated?.Invoke(new MultiplayerMatch(reader));
                         break;
 
+                    case PacketType.Bancho_MatchComplete:
+                        OnMatchComplete?.Invoke();
+                        break;
+
                     case PacketType.Bancho_MatchDisband:
                         OnMatchDisbanded?.Invoke(reader.ReadInt32());
                         break;
@@ -539,6 +544,7 @@ namespace osu.Game.Tournament.StableClient
         Bancho_FellowSpectatorLeft = 43,
         Osu_LobbyPart = 29,
         Osu_LobbyJoin = 30,
+        Bancho_MatchComplete = 58,
         Osu_ChannelJoin = 63,
         Osu_ChannelLeave = 78,
         Bancho_UserPresence = 83,

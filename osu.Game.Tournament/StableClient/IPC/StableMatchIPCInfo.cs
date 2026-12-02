@@ -83,10 +83,14 @@ namespace osu.Game.Tournament.StableClient.IPC
 
         private bool disposed;
         private int roomGeneration;
+        private bool roundEndReported;
         private CancellationTokenSource? beatmapLookupCancellation;
 
         private int lastBeatmapId;
         private long? lastMatchHistoryFetchId;
+
+        // A room update can also report that an aborted round is no longer in progress.
+        internal event Action<int>? RoundEnded;
 
         public IReadOnlyList<StableBanchoMessage> ReceivedMessages => receivedMessages;
         public long? LastMatchHistoryFetchId => lastMatchHistoryFetchId;
@@ -139,6 +143,7 @@ namespace osu.Game.Tournament.StableClient.IPC
 
             client.OnMatchCreated += onMatchUpdated;
             client.OnMatchUpdated += onMatchUpdated;
+            client.OnMatchComplete += onMatchComplete;
             client.OnMatchDisbanded += onMatchDisbanded;
             client.OnMessageReceived += onMessageReceived;
             ladder.PlayersPerTeam.BindValueChanged(onPlayersPerTeamChanged, true);
@@ -150,12 +155,13 @@ namespace osu.Game.Tournament.StableClient.IPC
 
                 if (e.NewValue != null)
                 {
-                    if (e.OldValue?.Id != e.NewValue.Id)
+                    bool roomChanged = e.OldValue?.Id != e.NewValue.Id;
+                    if (roomChanged)
                         resetRoomState();
 
-                    updateMatchState(e.NewValue, e.OldValue?.Id != e.NewValue.Id);
+                    updateMatchState(e.NewValue, roomChanged);
                     updateSpectatorHandlers(e.NewValue);
-                    updatePlaybackState(e.NewValue, e.OldValue);
+                    updatePlaybackState(e.NewValue, roomChanged ? null : e.OldValue);
                 }
                 else
                 {
@@ -207,6 +213,26 @@ namespace osu.Game.Tournament.StableClient.IPC
 
             CurrentMatch.Value = match;
         });
+
+        private void onMatchComplete()
+        {
+            // The completion packet has no room ID. Drop queued notifications after a room change.
+            int generation = roomGeneration;
+            Schedule(() =>
+            {
+                if (!disposed && roomGeneration == generation && CurrentMatch.Value is { InProgress: true } match)
+                    reportRoundEnded(match.Id);
+            });
+        }
+
+        private void reportRoundEnded(int matchId)
+        {
+            if (roundEndReported)
+                return;
+
+            roundEndReported = true;
+            RoundEnded?.Invoke(matchId);
+        }
 
         private void onMatchDisbanded(int matchId) => Schedule(() =>
         {
@@ -326,12 +352,16 @@ namespace osu.Game.Tournament.StableClient.IPC
         {
             bool beatmapAvailableLocally = beatmaps.QueryBeatmap(b => b.OnlineID == match.BeatmapId) != null;
 
-            if (match.InProgress && (previousMatch == null || !previousMatch.InProgress))
+            if (match.InProgress && previousMatch?.InProgress != true)
+            {
+                roundEndReported = false;
                 SpectatorDataSource.Reset();
+            }
 
             if (!match.InProgress && previousMatch?.InProgress == true)
             {
                 waitingForIdle = 0;
+                reportRoundEnded(match.Id);
             }
 
             if ((match.InProgress && State.Value is not (TourneyState.Playing or TourneyState.WaitingForClients))
@@ -359,6 +389,7 @@ namespace osu.Game.Tournament.StableClient.IPC
         private void resetRoomState()
         {
             roomGeneration++;
+            roundEndReported = false;
             beatmapLookupCancellation?.Cancel();
             beatmapLookupCancellation?.Dispose();
             beatmapLookupCancellation = null;
@@ -580,6 +611,7 @@ namespace osu.Game.Tournament.StableClient.IPC
             {
                 client.OnMatchCreated -= onMatchUpdated;
                 client.OnMatchUpdated -= onMatchUpdated;
+                client.OnMatchComplete -= onMatchComplete;
                 client.OnMatchDisbanded -= onMatchDisbanded;
                 client.OnMessageReceived -= onMessageReceived;
             }
