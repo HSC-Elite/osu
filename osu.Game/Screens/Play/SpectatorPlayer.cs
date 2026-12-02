@@ -73,6 +73,10 @@ namespace osu.Game.Screens.Play
 
             foreach (var frame in bundle.Frames)
             {
+                // Playback requires non-decreasing timestamps across the entire stream.
+                if (score.Replay.Frames.Count > 0 && frame.Time < score.Replay.Frames[^1].Time)
+                    continue;
+
                 IConvertibleReplayFrame convertibleFrame = GameplayState.Ruleset.CreateConvertibleReplayFrame()!;
                 convertibleFrame.FromLegacy(frame, GameplayState.Beatmap);
 
