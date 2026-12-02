@@ -67,13 +67,13 @@ namespace osu.Game.Tournament.Tests.Screens
                 round.SeparateTiebreaker.Value = false;
                 round.BestOf.Value = 9;
             });
-            AddStep("request template", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成普通比赛模板").TriggerClick());
+            AddStep("request template", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成比赛模板").TriggerClick());
             AddUntilStep("confirmation visible", () => DialogOverlay.CurrentDialog != null);
             AddAssert("existing content unchanged", () => ReferenceEquals(round.BanPickFlowGroups[2], original) && !round.SeparateTiebreaker.Value);
             AddStep("cancel replacement", () => DialogOverlay.CurrentDialog!.PerformAction<PopupDialogCancelButton>());
             AddAssert("cancel preserved custom name", () => original.Name.Value, () => Is.EqualTo("保留我的自定义流程"));
             AddAssert("cancel preserved settings", () => !round.SeparateTiebreaker.Value && ReferenceEquals(round.BanPickFlowGroups[2], original));
-            AddStep("request again", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成普通比赛模板").TriggerClick());
+            AddStep("request again", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成比赛模板").TriggerClick());
             AddUntilStep("confirmation visible again", () => DialogOverlay.CurrentDialog != null);
             AddStep("confirm replacement", () => DialogOverlay.CurrentDialog!.PerformAction<PopupDialogDangerousButton>());
             AddUntilStep("BO9 ordinary template applied", () => round.BanPickFlowGroups.Count == 3 && round.BanPickFlowGroups[2].Steps.Count == 8);
@@ -85,13 +85,13 @@ namespace osu.Game.Tournament.Tests.Screens
         public void TestGenerateStandardTemplate()
         {
             AddStep("clear model", () => round.BanPickFlowGroups.Clear());
-            AddStep("generate", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成普通比赛模板").TriggerClick());
+            AddStep("generate", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成比赛模板").TriggerClick());
             AddUntilStep("three stages", () => round.BanPickFlowGroups.Count == 3);
             AddAssert("six ordinary picks and separate TB", () => round.BanPickFlowGroups[2].Steps.Count == 6 && round.SeparateTiebreaker.Value);
             AddStep("change BO", () => round.BestOf.Value = 9);
             AddUntilStep("BO mismatch shown", () => editor.ChildrenOfType<TournamentSpriteText>().Any(t => t.Text.ToString().Contains("流程按 BO7")));
             AddStep("set even BO", () => round.BestOf.Value = 8);
-            AddStep("attempt generation", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成普通比赛模板").TriggerClick());
+            AddStep("attempt generation", () => editor.ChildrenOfType<TourneyButton>().Single(b => b.Text == "按当前 BO 生成比赛模板").TriggerClick());
             AddAssert("invalid BO reported", () => editor.ChildrenOfType<TournamentSpriteText>().Any(t => t.Text.ToString().Contains("BO 必须为奇数")));
             AddAssert("existing flow retained", () => round.BanPickFlowGroups[2].Steps.Count, () => Is.EqualTo(6));
         }

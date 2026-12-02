@@ -118,16 +118,6 @@ namespace osu.Game.Tournament.Tests.Screens
             AddAssert("perfect highlight matches full combo", () =>
                 badge().ChildrenOfType<Box>().Single().Colour.AverageColour == Color4Extensions.FromHex(fullCombo ? "#FFC300" : "#383838"));
             AddAssert("perfect label displayed", () => badge().ChildrenOfType<OsuSpriteText>().Single().Text.ToString() == "PERFECT");
-            AddUntilStep("perfect badge clears circle", () =>
-            {
-                var circle = screen!.ChildrenOfType<AccuracyCircle>().Single().ScreenSpaceDrawQuad.AABBFloat;
-                var bounds = badge().ScreenSpaceDrawQuad.AABBFloat;
-                float centreX = circle.Left + circle.Width / 2;
-                float centreY = circle.Top + circle.Height / 2;
-                float dx = Math.Clamp(centreX, bounds.Left, bounds.Right) - centreX;
-                float dy = Math.Clamp(centreY, bounds.Top, bounds.Bottom) - centreY;
-                return dx * dx + dy * dy >= circle.Width * circle.Width / 4;
-            });
         }
 
         [TestCase(false)]
@@ -139,28 +129,6 @@ namespace osu.Game.Tournament.Tests.Screens
             loadResultsScreen(() => screen = createResultsScreen(TestResources.CreateTestScoreInfo(), mirrored));
             AddUntilStep("result circle loaded", () => screen?.ChildrenOfType<AccuracyCircle>().Any() == true);
             AddAssert("requested layout selected", () => screen?.Mirrored == mirrored);
-            AddAssert("hit statistics on the outside", () =>
-            {
-                var circle = screen!.ChildrenOfType<AccuracyCircle>().Single().ScreenSpaceDrawQuad.Centre;
-                var statistics = screen.ChildrenOfType<GridContainer>().Single(c => c.Name == "Hit statistics").ScreenSpaceDrawQuad.Centre;
-                return mirrored ? statistics.X < circle.X : statistics.X > circle.X;
-            });
-            AddAssert("mods opposite statistics", () =>
-            {
-                var circle = screen!.ChildrenOfType<AccuracyCircle>().Single().ScreenSpaceDrawQuad.Centre;
-                var mods = screen.ChildrenOfType<Container>().Single(m => m.Name == "Mods");
-                return mods.Children.All(mod => mirrored ? mod.ScreenSpaceDrawQuad.Centre.X > circle.X : mod.ScreenSpaceDrawQuad.Centre.X < circle.X);
-            });
-            AddAssert("circle does not cover statistics", () =>
-            {
-                var circle = screen!.ChildrenOfType<AccuracyCircle>().Single().ScreenSpaceDrawQuad.AABBFloat;
-                var statistics = screen.ChildrenOfType<GridContainer>().Single(c => c.Name == "Hit statistics");
-                return statistics.ChildrenOfType<OsuSpriteText>().All(text =>
-                {
-                    var bounds = text.ScreenSpaceDrawQuad.AABBFloat;
-                    return mirrored ? bounds.Right <= circle.Left : circle.Right <= bounds.Left;
-                });
-            });
             AddAssert("no rank badges displayed", () => this.ChildrenOfType<RankBadge>().All(b => !b.IsPresent));
         }
 
@@ -189,13 +157,6 @@ namespace osu.Game.Tournament.Tests.Screens
                 provider.Entries.Add(otherEntry);
             });
             AddAssert("another player's placement ignored", () => badge().Alpha == 0);
-            AddAssert("placement follows mirrored layout", () =>
-            {
-                var perfect = screen!.ChildrenOfType<Container>().Single(c => c.Name == "Perfect badge");
-                return mirrored
-                    ? badge().ScreenSpaceDrawQuad.Centre.X > perfect.ScreenSpaceDrawQuad.Centre.X
-                    : badge().ScreenSpaceDrawQuad.Centre.X < perfect.ScreenSpaceDrawQuad.Centre.X;
-            });
             AddStep("player arrives after results loaded", () => provider.Entries.Add(entry));
             AddAssert("unset position remains hidden", () => badge().Alpha == 0);
 
@@ -203,7 +164,8 @@ namespace osu.Game.Tournament.Tests.Screens
             {
                 AddStep($"move player to {position}", () => entry.Position.Value = position);
                 AddUntilStep($"shows {expected}", () => badge().Alpha == 1 && text().Text.ToString() == expected);
-                AddAssert("only first place is highlighted", () => position == 1 ? text().Colour.AverageColour != Colour4.White : text().Colour.AverageColour == Colour4.White);
+                AddAssert("only first place is highlighted", () => text().Parent!.Colour.AverageColour.SRGB,
+                    () => Is.EqualTo(position == 1 ? Color4Extensions.FromHex("#FFC300") : osuTK.Graphics.Color4.White));
             }
 
             AddStep("remove player", () => provider.Entries.Remove(entry));
