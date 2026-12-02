@@ -71,17 +71,36 @@ namespace osu.Game.Tournament.IPC
 
         internal virtual string SpectatorLogContext => $"tourneyState={State.Value} beatmap={Beatmap.Value?.OnlineID}";
 
-        internal bool ServerResultsReady { get; private set; }
+        internal bool RoundEndReported { get; private set; }
 
-        protected void NotifyServerResultsReady()
+        internal event Action? RoundEndReportedBySource;
+        internal event Action<IReadOnlyList<TournamentPlayerScoreResult>>? AuthoritativeScoresReceived;
+        internal event Action<bool>? LocalGameplayCompleted;
+
+        internal void NotifyRoundEnded()
         {
-            if (State.Value is TourneyState.WaitingForClients or TourneyState.Playing or TourneyState.Ranking)
-                ServerResultsReady = true;
+            if (RoundEndReported || State.Value is not (TourneyState.WaitingForClients or TourneyState.Playing))
+                return;
+
+            RoundEndReported = true;
+            RoundEndReportedBySource?.Invoke();
         }
 
-        internal void NotifyGameplayCompleted()
+        // A polling source can publish finalized scores for the current round without reporting a round-end event.
+        internal void NotifyAuthoritativeScoresReceived(IReadOnlyList<TournamentPlayerScoreResult> scores)
         {
-            if (UsesLocalGameplayCompletion && State.Value is TourneyState.WaitingForClients or TourneyState.Playing)
+            if (scores.Count > 0 && State.Value is TourneyState.WaitingForClients or TourneyState.Playing)
+                AuthoritativeScoresReceived?.Invoke(scores);
+        }
+
+        internal void NotifyGameplayCompleted(bool allPlayersCompleted)
+        {
+            if (!UsesLocalGameplayCompletion || State.Value is not (TourneyState.WaitingForClients or TourneyState.Playing))
+                return;
+
+            if (LocalGameplayCompleted != null)
+                LocalGameplayCompleted.Invoke(allPlayersCompleted);
+            else
                 State.Value = TourneyState.Ranking;
         }
 
@@ -90,7 +109,7 @@ namespace osu.Game.Tournament.IPC
             State.BindValueChanged(s =>
             {
                 if (s.NewValue is TourneyState.Idle or TourneyState.WaitingForClients)
-                    ServerResultsReady = false;
+                    RoundEndReported = false;
 
                 Logger.Log($"Tourney State turn {s.OldValue} to {s.NewValue}");
             });

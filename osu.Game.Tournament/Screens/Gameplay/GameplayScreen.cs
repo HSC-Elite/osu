@@ -365,11 +365,7 @@ namespace osu.Game.Tournament.Screens.Gameplay
 
             if (scoreProcessor != null)
             {
-                scoreProcessor.WaitingForAuthoritativeResult.BindValueChanged(_ =>
-                {
-                    updateState();
-                    updateResultLoading();
-                });
+                scoreProcessor.WaitingForAuthoritativeResult.BindValueChanged(_ => updateResultLoading(), true);
 
                 IPC.HasActiveMatch.BindValueChanged(state =>
                 {
@@ -554,19 +550,9 @@ namespace osu.Game.Tournament.Screens.Gameplay
                 updateScoreWarning();
                 scheduledScreenChange?.Cancel();
 
-                if (State.Value == TourneyState.Ranking)
-                {
-                    applyTheResult();
-                }
-
                 void applyTheResult()
                 {
                     if (warmup.Value || CurrentMatch.Value == null) return;
-
-                    if (scoreProcessor != null
-                        && scoreProcessor.CurrentlyListening.Value
-                        && scoreProcessor.WaitingForAuthoritativeResult.Value)
-                        return;
 
                     var lastPick = CurrentMatch.Value.PicksBans.LastOrDefault(p => (p.Type == ChoiceType.Pick || p.Type == ChoiceType.TB) && p.BeatmapID == IPC.Beatmap.Value?.OnlineID);
 
@@ -620,6 +606,7 @@ namespace osu.Game.Tournament.Screens.Gameplay
                     case TourneyState.Ranking:
                         if (lastState != TourneyState.Ranking)
                         {
+                            applyTheResult();
                             spectatorManager.OnRanking();
                             scheduledContract = Scheduler.AddDelayed(contract, 10000);
                         }

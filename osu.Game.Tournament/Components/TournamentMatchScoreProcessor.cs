@@ -42,6 +42,11 @@ namespace osu.Game.Tournament.Components
         private IReadOnlyList<TournamentPlayerScoreResult>? authoritativeScores;
         private readonly Dictionary<int, Task<DifficultyAttributes?>> finalDifficultyTasks = new Dictionary<int, Task<DifficultyAttributes?>>();
         private bool scoresBoundToIPC;
+        private bool requestedScores;
+        private bool localGameplayCompleted;
+        private (long Red, long Blue)? finalScores;
+
+        private bool roundInProgress => ipc.State.Value is TourneyState.WaitingForClients or TourneyState.Playing;
         private int requestGeneration;
         private ScheduledDelegate? resultFetchTimeout;
         private ScheduledDelegate? resultRetry;
@@ -51,54 +56,69 @@ namespace osu.Game.Tournament.Components
         {
             bindScoresToIPC();
             CurrentlyListening.BindTo(ipc.HasActiveMatch);
-            ipc.ScoringMode.BindValueChanged(_ => updateScores(), true);
+            ipc.ScoringMode.BindValueChanged(onScoringModeChanged);
+            ipc.State.BindValueChanged(onStateChanged);
+            ipc.RoundEndReportedBySource += beginResultRequest;
+            ipc.AuthoritativeScoresReceived += onAuthoritativeScoresReceived;
+            ipc.LocalGameplayCompleted += onLocalGameplayCompleted;
 
-            ipc.State.BindValueChanged(state =>
-            {
-                if (state.NewValue == TourneyState.Playing)
-                    clearAuthoritativeScores();
-
-                if (state.OldValue == TourneyState.Playing && state.NewValue == TourneyState.Ranking)
-                    requestAuthoritativeScores();
-            });
-
-            if (ipc.State.Value == TourneyState.Ranking)
-                requestAuthoritativeScores();
+            if (roundInProgress && ipc.RoundEndReported)
+                beginResultRequest();
         }
 
-        private void requestAuthoritativeScores()
+        private void onStateChanged(ValueChangedEvent<TourneyState> state)
         {
-            if (!ipc.HasActiveMatch.Value || WaitingForAuthoritativeResult.Value)
+            if (state.NewValue is TourneyState.WaitingForClients or TourneyState.Idle)
+                clearAuthoritativeScores();
+        }
+
+        private void onScoringModeChanged(ValueChangedEvent<TournamentScoringMode> _) => updateScores();
+
+        private void onLocalGameplayCompleted(bool allPlayersCompleted)
+        {
+            localGameplayCompleted = true;
+
+            if (finalScores is { } scores)
+            {
+                enterRanking(scores.Red, scores.Blue);
+                return;
+            }
+
+            if (!ipc.HasActiveMatch.Value)
+            {
+                enterRanking(ipc.Score1.Value, ipc.Score2.Value);
+                return;
+            }
+
+            if (!allPlayersCompleted || WaitingForAuthoritativeResult.Value)
                 return;
 
-            requestGeneration++;
-            int generation = requestGeneration;
             WaitingForAuthoritativeResult.Value = true;
-            LastResultRequestStatus.Value = "请求中";
-            resultFetchTimeout?.Cancel();
-            resultRetry?.Cancel();
             resultFetchTimeout = Scheduler.AddDelayed(() =>
             {
-                resultFetchTimeout = null;
-                resultRetry?.Cancel();
-                resultRetry = null;
-                requestGeneration++;
-                authoritativeScores = null;
-                finalDifficultyTasks.Clear();
-                bindScoresToIPC();
-                WaitingForAuthoritativeResult.Value = false;
                 LastResultRequestStatus.Value = "超时";
                 Logger.Log("Authoritative match scores were not available before the timeout.");
+                enterRanking(ipc.Score1.Value, ipc.Score2.Value);
             }, 10000);
 
-            requestAuthoritativeScores(generation);
+            beginResultRequest();
+        }
+
+        private void beginResultRequest()
+        {
+            if (requestedScores || !roundInProgress || !ipc.HasActiveMatch.Value)
+                return;
+
+            requestedScores = true;
+            LastResultRequestStatus.Value = "请求中";
+            requestAuthoritativeScores(requestGeneration);
         }
 
         private void requestAuthoritativeScores(int generation)
         {
             ipc.RequestAuthoritativeScores(scores => Schedule(() =>
             {
-                if (generation != requestGeneration || !WaitingForAuthoritativeResult.Value || ipc.State.Value != TourneyState.Ranking || !ipc.HasActiveMatch.Value)
+                if (generation != requestGeneration || authoritativeScores != null || !roundInProgress || !ipc.HasActiveMatch.Value)
                     return;
 
                 if (scores == null || scores.Count == 0)
@@ -112,13 +132,23 @@ namespace osu.Game.Tournament.Components
                     return;
                 }
 
-                authoritativeScores = scores;
-                LastResultRequestStatus.Value = "收到结果";
-                updateScores();
+                onAuthoritativeScoresReceived(scores);
             }));
         }
 
-        private void clearAuthoritativeScores()
+        private void onAuthoritativeScoresReceived(IReadOnlyList<TournamentPlayerScoreResult> scores)
+        {
+            if (!roundInProgress || !ipc.HasActiveMatch.Value || authoritativeScores != null)
+                return;
+
+            requestedScores = true;
+            resultRetry?.Cancel();
+            resultRetry = null;
+            authoritativeScores = scores;
+            updateScores();
+        }
+
+        private void cancelResultRequest()
         {
             requestGeneration++;
             resultFetchTimeout?.Cancel();
@@ -127,31 +157,50 @@ namespace osu.Game.Tournament.Components
             resultRetry = null;
             authoritativeScores = null;
             finalDifficultyTasks.Clear();
+            finalScores = null;
+        }
+
+        private void clearAuthoritativeScores()
+        {
+            cancelResultRequest();
+            requestedScores = false;
+            localGameplayCompleted = false;
+            LastResultRequestStatus.Value = "未请求";
             WaitingForAuthoritativeResult.Value = false;
             bindScoresToIPC();
         }
 
-        private bool updateScores()
+        private void updateScores()
         {
-            if (authoritativeScores != null && tryCalculateAuthoritativeScores(authoritativeScores, out long score1, out long score2))
+            if (authoritativeScores == null || !roundInProgress)
+                return;
+
+            if (!tryCalculateAuthoritativeScores(authoritativeScores, out long score1, out long score2))
             {
-                unbindScoresFromIPC();
-                Score1.Value = score1;
-                Score2.Value = score2;
-                resultFetchTimeout?.Cancel();
-                resultFetchTimeout = null;
-                resultRetry?.Cancel();
-                resultRetry = null;
-                WaitingForAuthoritativeResult.Value = false;
-                LastResultRequestStatus.Value = "成功";
-                return true;
+                finalScores = null;
+                LastResultRequestStatus.Value = "计算结果中";
+                return;
             }
 
-            bindScoresToIPC();
-            if (authoritativeScores != null)
-                LastResultRequestStatus.Value = "计算结果中";
+            // Keep displaying live scores until local playback is ready for ranking.
+            finalScores = (score1, score2);
+            LastResultRequestStatus.Value = "成功";
 
-            return false;
+            if (localGameplayCompleted)
+                enterRanking(score1, score2);
+        }
+
+        private void enterRanking(long score1, long score2)
+        {
+            if (!roundInProgress)
+                return;
+
+            cancelResultRequest();
+            unbindScoresFromIPC();
+            Score1.Value = score1;
+            Score2.Value = score2;
+            WaitingForAuthoritativeResult.Value = false;
+            ipc.State.Value = TourneyState.Ranking;
         }
 
         private bool tryCalculateAuthoritativeScores(IReadOnlyList<TournamentPlayerScoreResult> scores, out long score1, out long score2)
@@ -266,9 +315,12 @@ namespace osu.Game.Tournament.Components
 
         protected override void Dispose(bool isDisposing)
         {
-            requestGeneration++;
-            resultFetchTimeout?.Cancel();
-            resultRetry?.Cancel();
+            cancelResultRequest();
+            ipc.ScoringMode.ValueChanged -= onScoringModeChanged;
+            ipc.State.ValueChanged -= onStateChanged;
+            ipc.RoundEndReportedBySource -= beginResultRequest;
+            ipc.AuthoritativeScoresReceived -= onAuthoritativeScoresReceived;
+            ipc.LocalGameplayCompleted -= onLocalGameplayCompleted;
             CurrentlyListening.UnbindFrom(ipc.HasActiveMatch);
             unbindScoresFromIPC();
             base.Dispose(isDisposing);

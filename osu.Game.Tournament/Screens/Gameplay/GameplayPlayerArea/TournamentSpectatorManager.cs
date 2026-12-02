@@ -70,6 +70,8 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         private readonly Dictionary<int, SpectatorPlayerClock> clocksByUserId = new Dictionary<int, SpectatorPlayerClock>();
         private readonly Dictionary<int, double> lastClockTimes = new Dictionary<int, double>();
         private double stalledAfterResults;
+        private bool localGameplayCompleted;
+        private bool allLocalGameplayCompleted;
         private const double results_stall_timeout = 10000;
         private const double idle_slot_log_delay = 3000;
         private readonly Dictionary<(TournamentPlayerSlot Slot, int UserId), (double Since, bool Logged)> idleSlots = new();
@@ -261,6 +263,9 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             if (ipc.State.Value == TourneyState.WaitingForClients && HasActiveGameplay && AllGameplaySlotsLoaded)
                 ipc.State.Value = TourneyState.Playing;
 
+            if (localGameplayCompleted && !allLocalGameplayCompleted && clocksByUserId.Count == 0)
+                notifyGameplayCompleted(allPlayersCompleted: true);
+
             updateResultsStall();
             checkIdleSlots();
         }
@@ -318,7 +323,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
         private void updateResultsStall()
         {
-            if (!ipc.UsesLocalGameplayCompletion || !ipc.ServerResultsReady
+            if (allLocalGameplayCompleted || !ipc.UsesLocalGameplayCompletion || !ipc.RoundEndReported
                                                  || ipc.State.Value is not (TourneyState.WaitingForClients or TourneyState.Playing))
             {
                 stalledAfterResults = 0;
@@ -343,10 +348,20 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             if (stalledAfterResults < results_stall_timeout)
                 return;
 
-            Logger.Log("Spectator clocks stalled after server results; forcing ranking.");
-            ipc.NotifyGameplayCompleted();
+            Logger.Log("Spectator clocks stalled after the room reported the round ended; forcing local playback completion.");
+            notifyGameplayCompleted(allPlayersCompleted: true);
             foreach (var presentation in activePlayerPresentations.ToArray())
                 presentation.ForceToResult();
+        }
+
+        private void notifyGameplayCompleted(bool allPlayersCompleted)
+        {
+            if (allLocalGameplayCompleted || (localGameplayCompleted && !allPlayersCompleted))
+                return;
+
+            localGameplayCompleted = true;
+            allLocalGameplayCompleted = allPlayersCompleted;
+            ipc.NotifyGameplayCompleted(allPlayersCompleted);
         }
 
         private void addUser(int userId)
@@ -599,7 +614,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
                 {
                     removeManagedClock(userId);
 
-                    ipc.NotifyGameplayCompleted();
+                    notifyGameplayCompleted(clocksByUserId.Count == 0);
                 }
             });
 
@@ -649,7 +664,8 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
         private void FailGameplay(int userId)
         {
-            removeManagedClock(userId);
+            if (removeManagedClock(userId) && clocksByUserId.Count == 0)
+                localGameplayCompleted = true;
 
             if (slotsByUserId.TryGetValue(userId, out var slot))
                 slot.MarkFailedOrQuit();
@@ -657,7 +673,8 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
         private void QuitGameplay(int userId)
         {
-            removeManagedClock(userId);
+            if (removeManagedClock(userId) && clocksByUserId.Count == 0)
+                localGameplayCompleted = true;
 
             if (slotsByUserId.TryGetValue(userId, out var slot))
                 slot.MarkFailedOrQuit();
@@ -681,12 +698,13 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             gameplayStates.Remove(userId);
         }
 
-        private void removeManagedClock(int userId)
+        private bool removeManagedClock(int userId)
         {
             if (!clocksByUserId.Remove(userId, out var clock))
-                return;
+                return false;
 
             syncManager?.RemoveManagedClock(clock);
+            return true;
         }
 
         private IEnumerable<TournamentPlayerPresentation> activePlayerPresentations
@@ -772,6 +790,10 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
         private void resetSpectatorComponents()
         {
             readyForSpectatorStateUpdates = false;
+            localGameplayCompleted = false;
+            allLocalGameplayCompleted = false;
+            stalledAfterResults = 0;
+            lastClockTimes.Clear();
             cleanupAllGameplay();
             currentAudioSource = null;
 

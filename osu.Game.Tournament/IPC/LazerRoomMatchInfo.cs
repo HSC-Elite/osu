@@ -253,7 +253,7 @@ namespace osu.Game.Tournament.IPC
             Logger.Log($"Tournament spectator: {reason}; user={user.UserID} userState={user.State}; {SpectatorLogContext}");
         }
 
-        private void onResultsReady() => NotifyServerResultsReady();
+        private void onResultsReady() => NotifyRoundEnded();
 
         private void onUserKicked(MultiplayerRoomUser user)
         {
@@ -296,7 +296,7 @@ namespace osu.Game.Tournament.IPC
 
         private void captureResultContext()
         {
-            if (State.Value != TourneyState.Playing || client.Room == null)
+            if (State.Value != TourneyState.WaitingForClients || client.Room == null)
                 return;
 
             resultRoomId = client.Room.RoomID;
