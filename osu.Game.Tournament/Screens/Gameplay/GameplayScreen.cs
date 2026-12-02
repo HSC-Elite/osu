@@ -634,7 +634,7 @@ namespace osu.Game.Tournament.Screens.Gameplay
                         expand();
                         break;
 
-                    default:
+                    case TourneyState.Playing:
                         if (roundPreviewShow)
                         {
                             HideRoundPreview();

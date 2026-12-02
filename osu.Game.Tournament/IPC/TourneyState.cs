@@ -5,7 +5,6 @@ namespace osu.Game.Tournament.IPC
 {
     public enum TourneyState
     {
-        Initialising,
         Idle,
         WaitingForClients,
         Playing,
