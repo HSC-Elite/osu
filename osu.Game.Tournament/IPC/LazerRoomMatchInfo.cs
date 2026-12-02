@@ -575,7 +575,7 @@ namespace osu.Game.Tournament.IPC
             {
                 orderedUsers = activeUsers.OrderBy(user =>
                 {
-                    int roomSlotIndex = Array.IndexOf(slotUserIds, (int?)user.UserID);
+                    int roomSlotIndex = Array.IndexOf(slotUserIds, user.UserID);
                     return roomSlotIndex >= 0 ? roomSlotIndex : int.MaxValue;
                 });
             }

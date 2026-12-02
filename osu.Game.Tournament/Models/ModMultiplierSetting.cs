@@ -17,7 +17,7 @@ namespace osu.Game.Tournament.Models
             && (Mod.Equals(played) || JToken.DeepEquals(JObject.FromObject(Mod.Settings), JObject.FromObject(played.Settings)));
 
         [JsonProperty("ModAcronym")]
-        private string? LegacyModAcronym
+        private string? legacyModAcronym
         {
             set => Mod ??= string.IsNullOrEmpty(value) ? null : new APIMod { Acronym = value };
         }

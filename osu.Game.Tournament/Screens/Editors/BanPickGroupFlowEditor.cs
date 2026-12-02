@@ -244,7 +244,10 @@ namespace osu.Game.Tournament.Screens.Editors
 
         private static TourneyButton button(string label, Action action, float width = 110) => new TourneyButton
         {
-            Text = label, Action = action, RelativeSizeAxes = Axes.None, Width = width
+            Text = label,
+            Action = action,
+            RelativeSizeAxes = Axes.None,
+            Width = width
         };
 
         private static FillFlowContainer row(params Drawable[] children)
@@ -254,8 +257,11 @@ namespace osu.Game.Tournament.Screens.Editors
                 child.RelativeSizeAxes = Axes.None;
             return new FillFlowContainer
             {
-                RelativeSizeAxes = Axes.X, AutoSizeAxes = Axes.Y, Direction = FillDirection.Full,
-                Spacing = new Vector2(10), Children = children
+                RelativeSizeAxes = Axes.X,
+                AutoSizeAxes = Axes.Y,
+                Direction = FillDirection.Full,
+                Spacing = new Vector2(10),
+                Children = children
             };
         }
 
@@ -371,7 +377,9 @@ namespace osu.Game.Tournament.Screens.Editors
                         new ActionDropdown { Label = "操作", Width = 260, Current = step.CurrentAction },
                         new LabelledEnumDropdown<BanPickTeamRule>(true)
                         {
-                            Label = "执行方", Width = 340, Current = step.TeamRule,
+                            Label = "执行方",
+                            Width = 340,
+                            Current = step.TeamRule,
                             Items = Enum.GetValues<BanPickTeamRule>().Where(t => t != BanPickTeamRule.Legacy)
                         },
                         button("上移", () => move(Model.Steps, step, -1)),

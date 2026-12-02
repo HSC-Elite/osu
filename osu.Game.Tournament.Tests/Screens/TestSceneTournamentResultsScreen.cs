@@ -37,12 +37,12 @@ namespace osu.Game.Tournament.Tests.Screens
     public partial class TestSceneTournamentResultsScreen : OsuTestScene
     {
         [Resolved]
-        private BeatmapManager beatmaps { get; set; }
+        private BeatmapManager beatmaps { get; set; } = null!;
 
         [Resolved]
-        private RealmAccess realm { get; set; }
+        private RealmAccess realm { get; set; } = null!;
 
-        private TestResultsContainer resultsContainer;
+        private TestResultsContainer resultsContainer = null!;
 
         protected override void LoadComplete()
         {

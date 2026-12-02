@@ -29,7 +29,7 @@ namespace osu.Game.Tournament.Models
         }
 
         [JsonProperty("AllowFreeMods")]
-        private LegacyMods LegacyFreeModPreviews
+        private LegacyMods legacyFreeModPreviews
         {
             set => FreeModPreviews = CreateFreeModPreviews(value);
         }

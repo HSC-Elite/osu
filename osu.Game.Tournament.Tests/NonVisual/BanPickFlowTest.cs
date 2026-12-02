@@ -199,7 +199,9 @@ namespace osu.Game.Tournament.Tests.NonVisual
         {
             var round = new TournamentRound
             {
-                BestOf = { Value = bestOf }, SeparateTiebreaker = { Value = separateTiebreaker }, BanPickFlowBestOf = { Value = bestOf }
+                BestOf = { Value = bestOf },
+                SeparateTiebreaker = { Value = separateTiebreaker },
+                BanPickFlowBestOf = { Value = bestOf }
             };
             round.BanPickFlowGroups.AddRange(BanPickFlow.CreateTemplate(bestOf));
             // Custom stage layouts are still editable; they are not a second built-in template.

@@ -253,7 +253,7 @@ namespace osu.Game.Tournament.Components
 
             if (!finalDifficultyTasks.TryGetValue(player.UserId, out Task<DifficultyAttributes?>? difficultyTask))
             {
-                int beatmapId = (int)(score.BeatmapInfo?.OnlineID ?? -1);
+                int beatmapId = score.BeatmapInfo?.OnlineID ?? -1;
                 TournamentBeatmap? beatmap = beatmapId > 0 ? getBeatmap(beatmapId) : null;
                 RulesetInfo? rulesetInfo = rulesets.GetRuleset(score.Ruleset.OnlineID);
 

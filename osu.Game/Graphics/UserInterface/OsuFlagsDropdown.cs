@@ -1,3 +1,6 @@
+// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+// See the LICENCE file in the repository root for full licence text.
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -205,7 +208,7 @@ namespace osu.Game.Graphics.UserInterface
             }
 
             /// <summary>
-            /// Dropdown<T> continuously writes its single selected value into
+            /// <c>Dropdown&lt;T&gt;</c> continuously writes its single selected value into
             /// Label. Ignore that behaviour and always display PromptText.
             /// </summary>
             protected override LocalisableString Label
@@ -215,7 +218,7 @@ namespace osu.Game.Graphics.UserInterface
             }
 
             /// <summary>
-            /// Prevent Dropdown<T>'s normal up/down behaviour from replacing
+            /// Prevent <c>Dropdown&lt;T&gt;</c>'s normal up/down behaviour from replacing
             /// the whole flags value with one item.
             /// </summary>
             protected override bool OnKeyDown(KeyDownEvent e)
@@ -286,7 +289,7 @@ namespace osu.Game.Graphics.UserInterface
             private SpriteIcon stateIcon = null!;
             private Bindable<T>? boundCurrent;
 
-            private T Value => ((DropdownMenuItem<T>)Item).Value;
+            private T value => ((DropdownMenuItem<T>)Item).Value;
 
             /// <summary>
             /// Same behaviour as DrawableStatefulMenuItem:
@@ -328,11 +331,11 @@ namespace osu.Game.Graphics.UserInterface
 
             private void updateState()
             {
-                stateIcon.Alpha = dropdown.isActive(Value) ? 1 : 0;
+                stateIcon.Alpha = dropdown.isActive(value) ? 1 : 0;
             }
 
             /// <summary>
-            /// IsSelected belongs to Dropdown<T>'s singular-selection model.
+            /// IsSelected belongs to <c>Dropdown&lt;T&gt;</c>'s singular-selection model.
             /// It must not be used to visualise flag state.
             ///
             /// Only preselection/hover should affect the background.

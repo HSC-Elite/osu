@@ -7,6 +7,6 @@ namespace osu.Game.Skinning
 {
     public interface ISpinnerAware
     {
-        public Bindable<bool> HideWhenSpinning { get; }
+        Bindable<bool> HideWhenSpinning { get; }
     }
 }

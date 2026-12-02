@@ -21,7 +21,6 @@ using osu.Game.Overlays.Settings;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
 using osu.Game.Tournament.Audio;
-using osu.Game.Tournament.Components;
 using osuTK;
 
 namespace osu.Game.Tournament.Screens.TeamSpeak

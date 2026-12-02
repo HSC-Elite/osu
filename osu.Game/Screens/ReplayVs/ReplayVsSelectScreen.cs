@@ -1,4 +1,4 @@
-﻿﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
+﻿// Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
 using System.Linq;
@@ -177,9 +177,15 @@ namespace osu.Game.Screens.ReplayVs
             var teamRedScores = teamRedScoreInfos.Where(s => s.BeatmapInfo!.Equals(beatmapInfo)).Select(s => scoreManager.GetScore(s)).ToArray();
             var teamBlueScores = teamBlueScoreInfos.Where(s => s.BeatmapInfo!.Equals(beatmapInfo)).Select(s => scoreManager.GetScore(s)).ToArray();
 
+            if (teamRedScores.Any(s => s == null) || teamBlueScores.Any(s => s == null))
+            {
+                showError("Could not load a selected replay");
+                return;
+            }
+
             var beatmap = beatmapManager.GetWorkingBeatmap(beatmapInfo);
             Beatmap.Value = beatmap;
-            this.Push(new ReplayVsScreen(teamRedScores, teamBlueScores, beatmap));
+            this.Push(new ReplayVsScreen(teamRedScores.Select(s => s!).ToArray(), teamBlueScores.Select(s => s!).ToArray(), beatmap));
         }
     }
 }

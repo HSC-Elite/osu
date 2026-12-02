@@ -518,7 +518,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
                 case SpectatedUserState.Passed:
                     markReceivedAllFrames(userId);
-                    PassGameplay(userId);
+                    onGameplayPassed(userId);
                     break;
 
                 case SpectatedUserState.Failed:
@@ -637,7 +637,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
             markReceivedAllFrames(userId);
             gameplayStates.Remove(userId);
-            FailGameplay(userId);
+            onGameplayFailed(userId);
         }
 
         private void quitGameplay(int userId)
@@ -647,10 +647,10 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
 
             markReceivedAllFrames(userId);
             gameplayStates.Remove(userId);
-            QuitGameplay(userId);
+            onGameplayQuit(userId);
         }
 
-        private void PassGameplay(int userId)
+        private void onGameplayPassed(int userId)
         {
             // Local playback completion must consume buffered frames before entering results.
             if (ipc.UsesLocalGameplayCompletion)
@@ -662,7 +662,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
             }
         }
 
-        private void FailGameplay(int userId)
+        private void onGameplayFailed(int userId)
         {
             if (removeManagedClock(userId) && clocksByUserId.Count == 0)
                 localGameplayCompleted = true;
@@ -671,7 +671,7 @@ namespace osu.Game.Tournament.Screens.Gameplay.GameplayPlayerArea
                 slot.MarkFailedOrQuit();
         }
 
-        private void QuitGameplay(int userId)
+        private void onGameplayQuit(int userId)
         {
             if (removeManagedClock(userId) && clocksByUserId.Count == 0)
                 localGameplayCompleted = true;

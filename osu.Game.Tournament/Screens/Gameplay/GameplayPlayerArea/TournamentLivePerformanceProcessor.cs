@@ -10,7 +10,6 @@ using osu.Framework.Bindables;
 using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Timing;
-using osu.Game.Beatmaps;
 using osu.Game.Online.API;
 using osu.Game.Online.Spectator;
 using osu.Game.Rulesets;

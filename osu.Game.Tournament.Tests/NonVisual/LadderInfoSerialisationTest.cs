@@ -54,7 +54,7 @@ namespace osu.Game.Tournament.Tests.NonVisual
             ladder.ModMultiplierSettings.Add(JsonConvert.DeserializeObject<ModMultiplierSetting>("""{"ModAcronym":"DT","Multiplier":1.1}""")!);
             ladder.ModMultiplierSettings.Add(new ModMultiplierSetting { Mod = customDt, Multiplier = { Value = 1.3 } });
 
-            var json = JsonConvert.SerializeObject(ladder);
+            string json = JsonConvert.SerializeObject(ladder);
             Assert.That(json, Does.Not.Contain("ModAcronym"));
             var restored = JsonConvert.DeserializeObject<LadderInfo>(json)!;
             Assert.That(restored.GetScoreMultiplier([new APIMod { Acronym = "DT" }.ToMod(ruleset)]), Is.EqualTo(1.1).Within(0.001));
