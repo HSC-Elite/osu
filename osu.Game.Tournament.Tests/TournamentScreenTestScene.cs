@@ -49,7 +49,7 @@ namespace osu.Game.Tournament.Tests
         {
             public TournamentScalingContainer()
             {
-                TargetDrawSize = new Vector2(1024, 768);
+                TargetDrawSize = OsuGame.DEFAULT_TARGET_DRAW_SIZE;
                 RelativeSizeAxes = Axes.Both;
             }
 

@@ -12,9 +12,12 @@ using osu.Game.Audio;
 using osu.Game.Beatmaps.Formats;
 using osu.Game.Extensions;
 using osu.Game.Graphics;
+using osu.Game.Graphics.UserInterface;
 using osu.Game.IO;
+using osu.Game.Screens.Footer;
 using osu.Game.Screens.Play.HUD;
 using osu.Game.Screens.Play.HUD.HitErrorMeters;
+using osu.Game.Screens.RankingV2.Argon;
 using osu.Game.Skinning.Triangles;
 using osuTK;
 using osuTK.Graphics;
@@ -32,8 +35,6 @@ namespace osu.Game.Skinning
             InstantiationInfo = typeof(TrianglesSkin).GetInvariantInstantiationInfo()
         };
 
-        private readonly IStorageResourceProvider resources;
-
         public TrianglesSkin(IStorageResourceProvider resources)
             : this(CreateInfo(), resources)
         {
@@ -42,9 +43,7 @@ namespace osu.Game.Skinning
         [UsedImplicitly(ImplicitUseKindFlags.InstantiatedWithFixedConstructorSignature)]
         public TrianglesSkin(SkinInfo skin, IStorageResourceProvider resources)
             : base(skin, resources)
-        {
-            this.resources = resources;
-        }
+        { }
 
         public override Texture? GetTexture(string componentName, WrapMode wrapModeS, WrapMode wrapModeT) => Textures?.Get(componentName, wrapModeS, wrapModeT);
 
@@ -52,7 +51,7 @@ namespace osu.Game.Skinning
         {
             foreach (string lookup in sampleInfo.LookupNames)
             {
-                var sample = Samples?.Get(lookup) ?? resources.AudioManager?.Samples.Get(lookup);
+                var sample = GetSampleFromSkinFiles(lookup, sampleInfo.IsHitsound) ?? GetSampleFromResourceFiles(lookup, sampleInfo.IsHitsound);
                 if (sample != null)
                     return sample;
             }
@@ -198,6 +197,39 @@ namespace osu.Game.Skinning
                             };
 
                             return skinnableTargetWrapper;
+
+                        case GlobalSkinnableContainers.Results:
+                            return new DefaultSkinComponentsContainer(container =>
+                            {
+                                var beatmapInfoWedge = container.OfType<ArgonBeatmapInfoPanel>().FirstOrDefault();
+                                var userInfoWedge = container.OfType<ArgonPlayerInfoPanel>().FirstOrDefault();
+                                var totalScoreWedge = container.OfType<ArgonTotalScorePanel>().FirstOrDefault();
+                                var statisticsGrid = container.OfType<ArgonScoreStatisticsGrid>().FirstOrDefault();
+                                var scoreRankDisplay = container.OfType<ArgonScoreRankDisplay>().FirstOrDefault();
+
+                                var leftWedgeBasePosition = new Vector2(-ShearedButton.CORNER_RADIUS);
+                                static Vector2 leftWedgeOffset(float y) => new Vector2(-y * OsuGame.SHEAR.X, y);
+
+                                beatmapInfoWedge?.Position = leftWedgeBasePosition;
+                                userInfoWedge?.Position = leftWedgeBasePosition + leftWedgeOffset(161);
+                                totalScoreWedge?.Position = leftWedgeBasePosition + leftWedgeOffset(233);
+                                statisticsGrid?.Position = new Vector2(20, 354);
+
+                                scoreRankDisplay?.Anchor = Anchor.CentreRight;
+                                scoreRankDisplay?.Origin = Anchor.CentreRight;
+                                scoreRankDisplay?.Position = new Vector2(0, -ScreenFooter.HEIGHT / 2f);
+
+                                foreach (var d in container.OfType<ISerialisableDrawable>())
+                                    d.UsesFixedAnchor = true;
+                            })
+                            {
+                                new ArgonScoreRankDisplay(),
+                                new ArgonBeatmapInfoPanel(),
+                                new ArgonPlayerInfoPanel(),
+                                new ArgonTotalScorePanel(),
+                                new ArgonScoreStatisticsGrid(),
+                                new ArgonResultsFooter(),
+                            };
                     }
 
                     return null;

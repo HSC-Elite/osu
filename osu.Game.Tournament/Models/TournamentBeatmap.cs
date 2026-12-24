@@ -45,6 +45,8 @@ namespace osu.Game.Tournament.Models
             set => StarRatingWithMods = value;
         }
 
+        public BeatmapOnlineStatus Status { get; set; }
+
         public TournamentBeatmap()
         {
         }
@@ -62,6 +64,7 @@ namespace osu.Game.Tournament.Models
             Covers = beatmap.BeatmapSet?.Covers ?? new BeatmapSetOnlineCovers();
             EndTimeObjectCount = beatmap.EndTimeObjectCount;
             TotalObjectCount = beatmap.TotalObjectCount;
+            Status = beatmap.Status;
         }
 
         public TournamentBeatmap(IBeatmapInfo beatmap)
@@ -76,6 +79,7 @@ namespace osu.Game.Tournament.Models
             Difficulty = beatmap.Difficulty;
             EndTimeObjectCount = beatmap.EndTimeObjectCount;
             TotalObjectCount = beatmap.TotalObjectCount;
+            Status = beatmap.Status;
         }
 
         public bool Equals(IBeatmapInfo? other) => other is TournamentBeatmap b && this.MatchesOnlineID(b);

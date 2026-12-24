@@ -35,7 +35,7 @@ namespace osu.Game.Tournament.Models
         /// <summary>
         /// A URL to the player's profile cover.
         /// </summary>
-        public string CoverUrl { get; set; } = string.Empty;
+        public string? CoverUrl { get; set; } = string.Empty;
 
         public APIUser ToAPIUser()
         {

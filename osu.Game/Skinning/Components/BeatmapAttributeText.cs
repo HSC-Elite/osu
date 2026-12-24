@@ -28,6 +28,8 @@ namespace osu.Game.Skinning.Components
     [UsedImplicitly]
     public partial class BeatmapAttributeText : FontAdjustableSkinComponent, ISpinnerAware
     {
+        public const float DEFAULT_TEXT_SIZE = 40;
+
         [SettingSource("Hide when spinning")]
         public Bindable<bool> HideWhenSpinning { get; } = new Bindable<bool>();
 
@@ -245,7 +247,7 @@ namespace osu.Game.Skinning.Components
             }
         }
 
-        protected override void SetFont(FontUsage font) => text.Font = font.With(size: 40);
+        protected override void SetFont(FontUsage font) => text.Font = font.With(size: DEFAULT_TEXT_SIZE);
 
         protected override void SetTextColour(Colour4 textColour) => text.Colour = textColour;
 

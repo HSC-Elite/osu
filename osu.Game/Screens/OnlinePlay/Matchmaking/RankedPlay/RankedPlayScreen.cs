@@ -17,6 +17,7 @@ using osu.Framework.Screens;
 using osu.Game.Audio;
 using osu.Game.Beatmaps;
 using osu.Game.Database;
+using osu.Game.Graphics;
 using osu.Game.Graphics.Cursor;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
@@ -28,6 +29,7 @@ using osu.Game.Overlays.Dialog;
 using osu.Game.Overlays.Profile;
 using osu.Game.Overlays.Volume;
 using osu.Game.Rulesets;
+using osu.Game.Screens.Footer;
 using osu.Game.Screens.OnlinePlay.Components;
 using osu.Game.Screens.OnlinePlay.Matchmaking.Match.Gameplay;
 using osu.Game.Screens.OnlinePlay.Matchmaking.Queue;
@@ -43,8 +45,6 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
     [Cached]
     public sealed partial class RankedPlayScreen : OsuScreen, IPreviewTrackOwner, IHandlePresentBeatmap
     {
-        protected override bool InitialBackButtonVisibility => false;
-
         public override bool? ApplyModTrackAdjustments => true;
 
         public override bool DisallowExternalBeatmapRulesetChanges => true;
@@ -126,15 +126,18 @@ namespace osu.Game.Screens.OnlinePlay.Matchmaking.RankedPlay
             this.room = room;
 
             Activity.Value = new UserActivity.InLobby(room);
+            FooterContent.Value = ScreenFooterContent.None;
 
             InternalChildren = new Drawable[]
             {
                 matchInfo = new RankedPlayMatchInfo(),
                 backgroundMusic = new BackgroundMusicManager(),
                 new RankedPlayBeatmapAvailabilityTracker(),
-                new GlobalScrollAdjustsVolume(),
-                content = new InverseScalingDrawSizePreservingFillContainer
+                new ScrollAdjustsVolume(),
+                content = new ScaleRestrainingContainer
                 {
+                    MinScale = 0.9f,
+                    MaxScale = 1.0f, // Would like to go higher than this. Lobby can support 1.1x but results screen cannot.
                     Anchor = Anchor.Centre,
                     Origin = Anchor.Centre,
                     Children = new Drawable[]
