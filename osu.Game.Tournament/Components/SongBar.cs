@@ -25,6 +25,7 @@ using osu.Game.Online.API;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Difficulty;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Scoring;
 using osu.Game.Tournament.Models;
 using osu.Game.Tournament.Screens.Gameplay.Components.MatchHeader;
 using osu.Game.Utils;

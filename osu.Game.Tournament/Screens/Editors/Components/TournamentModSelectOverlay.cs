@@ -10,6 +10,7 @@ using osu.Game.Online.API;
 using osu.Game.Overlays.Mods;
 using osu.Game.Rulesets;
 using osu.Game.Rulesets.Mods;
+using osu.Game.Scoring;
 using osuTK;
 
 namespace osu.Game.Tournament.Screens.Editors.Components

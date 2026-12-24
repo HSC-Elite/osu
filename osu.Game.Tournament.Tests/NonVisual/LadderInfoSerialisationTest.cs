@@ -6,6 +6,7 @@ using NUnit.Framework;
 using osu.Game.Beatmaps.Legacy;
 using osu.Game.Online.API;
 using osu.Game.Rulesets.Osu;
+using osu.Game.Scoring;
 using osu.Game.Tournament.Models;
 
 namespace osu.Game.Tournament.Tests.NonVisual

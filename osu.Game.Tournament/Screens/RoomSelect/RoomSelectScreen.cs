@@ -27,7 +27,7 @@ namespace osu.Game.Tournament.Screens.RoomSelect
 
         private readonly RoomSelectMultiplayerLoungeSubScreen lounge = new RoomSelectMultiplayerLoungeSubScreen();
         private readonly OsuScreenStack screenStack;
-        private readonly ScreenFooter.BackReceptor backReceptor;
+        private readonly ScreenFooter.InputReceptor inputReceptor;
         private bool inputEnabled;
 
         [Resolved]
@@ -51,7 +51,7 @@ namespace osu.Game.Tournament.Screens.RoomSelect
 
             InternalChildren = new Drawable[]
             {
-                backReceptor = new ScreenFooter.BackReceptor(),
+                inputReceptor = new ScreenFooter.InputReceptor(),
                 screenStack = new OsuScreenStack
                 {
                     RelativeSizeAxes = Axes.Both
@@ -60,7 +60,7 @@ namespace osu.Game.Tournament.Screens.RoomSelect
                 {
                     Depth = -1,
                     RelativeSizeAxes = Axes.Both,
-                    Child = new ScreenStackFooter(screenStack, backReceptor)
+                    Child = new ScreenStackFooter(screenStack, inputReceptor)
                     {
                         BackButtonPressed = handleBackButton
                     }

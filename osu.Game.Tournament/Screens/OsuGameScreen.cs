@@ -5,6 +5,7 @@ using System;
 using System.Threading.Tasks;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
+using osu.Framework.Localisation;
 using osu.Framework.Platform;
 using osu.Game.Configuration;
 using osu.Game.Localisation;
@@ -142,6 +143,6 @@ namespace osu.Game.Tournament.Screens
 
         public string ScoreProcessingNoticeUrl => api.ScoreProcessingNoticeUrl;
 
-        public IBindable<string?> UserFacingOutageMessage => api.UserFacingOutageMessage;
+        public IBindable<LocalisableString?> UserFacingOutageMessage => api.UserFacingOutageMessage;
     }
 }
