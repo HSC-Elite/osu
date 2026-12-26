@@ -13,6 +13,7 @@ using osu.Framework.Graphics.Sprites;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Threading;
 using osu.Game.Beatmaps;
+using osu.Game.Configuration;
 using osu.Game.Graphics;
 using osu.Game.Graphics.UserInterface;
 using osu.Game.Graphics.UserInterfaceV2;
@@ -56,6 +57,9 @@ namespace osu.Game.Tournament.Screens.Gameplay
 
         [Resolved]
         private Bindable<WorkingBeatmap> workingBeatmap { get; set; } = null!;
+
+        [Resolved]
+        private OsuConfigManager config { get; set; } = null!;
 
         public bool Playing => spectatorManager?.HasActiveGameplay == true;
 
@@ -202,17 +206,26 @@ namespace osu.Game.Tournament.Screens.Gameplay
                 new SettingsSlider<double>
                 {
                     LabelText = "Master Volume",
-                    Current = audio.Volume
+                    Current = audio.Volume,
+                    DisplayAsPercentage = true,
                 },
                 new SettingsSlider<double>
                 {
                     LabelText = "Track Volume",
-                    Current = audio.VolumeTrack
+                    Current = audio.VolumeTrack,
+                    DisplayAsPercentage = true,
                 },
                 new SettingsSlider<double>
                 {
                     LabelText = "Sample Volume",
-                    Current = audio.VolumeSample
+                    Current = audio.VolumeSample,
+                    DisplayAsPercentage = true,
+                },
+                new SettingsSlider<double>
+                {
+                    LabelText = "Hitsound Volume",
+                    Current = config.GetBindable<double>(OsuSetting.HitsoundVolume),
+                    DisplayAsPercentage = true,
                 },
                 new ControlPanel.Spacer(),
                 new MatchRoundNameTextBox
