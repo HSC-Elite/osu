@@ -1,6 +1,7 @@
 // Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT Licence.
 // See the LICENCE file in the repository root for full licence text.
 
+using System;
 using JetBrains.Annotations;
 using osu.Framework.Allocation;
 using osu.Framework.Bindables;
@@ -10,8 +11,10 @@ using osu.Game.Configuration;
 using osu.Game.Graphics.Sprites;
 using osu.Game.Online.API;
 using osu.Game.Online.API.Requests.Responses;
+using osu.Game.Rulesets.Scoring;
 using osu.Game.Screens.Play;
 using osu.Game.Screens.Tournament;
+using osuTK;
 
 namespace osu.Game.Skinning.Components
 {
@@ -31,6 +34,11 @@ namespace osu.Game.Skinning.Components
 
         [Resolved]
         private ITeamColorProvider? teamColorProvider { get; set; }
+
+        [Resolved]
+        private ScoreProcessor scoreProcessor { get; set; } = null!;
+
+        private Bindable<int> combo = new Bindable<int>();
 
         private IBindable<APIUser>? apiUser;
 
@@ -53,6 +61,13 @@ namespace osu.Game.Skinning.Components
         [BackgroundDependencyLoader]
         private void load()
         {
+            combo.BindTo(scoreProcessor.Combo);
+
+            combo.BindValueChanged(c =>
+            {
+                text.Scale = new Vector2(1f + (float)c.NewValue / Math.Max(1, scoreProcessor.MaximumCombo));
+            });
+
             if (gameplayState != null)
             {
                 text.Text = gameplayState.Score.ScoreInfo.User.Username;
