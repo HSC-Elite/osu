@@ -38,7 +38,7 @@ namespace osu.Game.Skinning.Components
         [Resolved]
         private ScoreProcessor scoreProcessor { get; set; } = null!;
 
-        private Bindable<int> combo = new Bindable<int>();
+        private readonly Bindable<int> combo = new Bindable<int>();
 
         private IBindable<APIUser>? apiUser;
 
@@ -90,6 +90,14 @@ namespace osu.Game.Skinning.Components
                     }
                 }, true);
             }
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            text.Anchor = Anchor;
+            text.Origin = Origin;
         }
 
         protected override void SetFont(FontUsage font) => text.Font = font.With(size: 40);
